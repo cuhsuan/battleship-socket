@@ -2,13 +2,16 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>海戰棋 BATTLESHIP</title>
 <link rel="icon" href="data:,">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("bs_theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <style>
 :root{--bg:#04101a;--panel:#0b1c2b;--panel2:#10283c;--line:#1b3b55;--text:#d7e6f2;--dim:#7e98ad;--teal:#2dd4bf;--amber:#fbbf24;--red:#ff6b5b;--blue:#38bdf8;--water:#123a57;--water2:#0f324d}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+/* 觸控裝置：輸入框字至少 16px，iOS 才不會在點輸入框時自動放大畫面 */
+@media (pointer:coarse){input[type=text]{font-size:16px}}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
 body{min-height:100vh;background:radial-gradient(1200px 600px at 20% -10%,#0a2a40 0,transparent 60%),var(--bg)}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:.55em 1em;border-radius:6px}
@@ -138,7 +141,11 @@ table.lb tr.me td{background:#0f3340}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#3a1d1d;border:1px solid #9a3a30;color:#ffd0c9;padding:10px 18px;border-radius:8px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 #toast.show{opacity:1}#toast.info{background:#0d3a35;border-color:var(--teal);color:#b8fff4}
 header button{white-space:nowrap;padding:.4em .8em}
-@media(max-width:560px){header .logo small{display:none}header{gap:8px;padding:8px 10px}}
+header{flex-wrap:wrap;row-gap:6px}
+header .logo{white-space:nowrap}
+/* 窄畫面：標題列換行、藏掉次要資訊，不讓整頁被撐寬 */
+@media(max-width:900px){header .logo small{display:none}#who{display:none}}
+@media(max-width:560px){header{gap:6px;padding:8px 10px}header .sp{display:none}#connTxt{display:none}#conn .dot{margin:0}}
 .banner:empty{display:none}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:transparent;padding:.45em .9em}
@@ -177,7 +184,7 @@ header button{white-space:nowrap;padding:.4em .8em}
 #overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;font-size:18px;text-align:center}
 .help{font-size:13px;color:var(--dim);line-height:1.7}
 /* 砲彈與砲台 */
-.shell{position:fixed;left:0;top:0;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#fbbf24 40%,#b45309);box-shadow:0 0 12px #fbbf24;z-index:20;pointer-events:none}
+.shell{position:absolute;left:0;top:0;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#fbbf24 40%,#b45309);box-shadow:0 0 12px #fbbf24;z-index:20;pointer-events:none}
 .boardwrap{position:relative}
 #cannon{position:relative;height:34px;margin-top:-2px;display:flex;justify-content:center;pointer-events:none}
 #cannon .base{position:absolute;bottom:0;width:42px;height:20px;border-radius:24px 24px 6px 6px;background:var(--pc,#38bdf8);border:2px solid #0006}
@@ -1075,31 +1082,57 @@ function onEvent(m) {
 const FLIGHT = 520;
 const landing = {};          // "名字:x,y" -> 砲彈落地時間；之前先不顯示結果
 const inFlight = (who, k) => { const t = landing[who + ":" + k]; return t && Date.now() < t; };
-function fireShell(by, target, x, y) {
-  const big = $("bigBoard");
-  if (!S || viewName !== target || !big._c || $("battlePane").classList.contains("hidden")) return;
-  const cell = big._c[y * SIZE + x], br = big.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+let barrelAng = 0;
+/* 砲台轉軸：砲管底部中心（#cannon 底部往上 12px），砲管長 30px */
+function barrelPivot() {
   const cn = $("cannon").getBoundingClientRect();
-  const sx = cn.width ? cn.left + cn.width / 2 : br.left + br.width / 2, sy = cn.width ? cn.top + 10 : br.bottom + 30;
-  const ex = cr.left + cr.width / 2, ey = cr.top + cr.height / 2, h = Math.max(90, (sy - ey) * 0.45);
+  return {x: cn.left + cn.width / 2, y: cn.bottom - 12};
+}
+/* 砲彈用「棋盤區塊（#boardWrap）內的座標」飛行：畫面縮放、捲動、開關面板都不會跑位 */
+function fireShell(by, target, x, y) {
+  const big = $("bigBoard"), wrap = $("boardWrap");
+  if (!S || viewName !== target || !big._c || $("battlePane").classList.contains("hidden")) return;
   if (by === S.you) aimBarrel(x, y);
-  const d = div("shell", ""); document.body.append(d);
+  const wr = wrap.getBoundingClientRect(), cr = big._c[y * SIZE + x].getBoundingClientRect();
+  const cannonOn = !$("cannon").classList.contains("hidden") && by === S.you;
+  let sx, sy;
+  if (cannonOn) {                                   // 從砲管尖端發射
+    const pv = barrelPivot(), a = barrelAng * Math.PI / 180;
+    sx = pv.x + 30 * Math.sin(a) - wr.left; sy = pv.y - 30 * Math.cos(a) - wr.top;
+  } else {                                          // 別人開火（或觀戰）：從棋盤下緣中央飛入
+    sx = wr.width / 2; sy = wr.height + 20;
+  }
+  const ex = cr.left + cr.width / 2 - wr.left, ey = cr.top + cr.height / 2 - wr.top;
+  const h = Math.max(60, Math.min(220, (sy - ey) * 0.45));
+  const d = div("shell", ""); wrap.append(d);
   const t0 = performance.now();
   const step = now => {
     const t = Math.min(1, (now - t0) / FLIGHT);
     const px = sx + (ex - sx) * t, py = sy + (ey - sy) * t - 4 * h * t * (1 - t);
-    d.style.transform = `translate(${px - 6}px,${py - 6}px) scale(${1 + 0.7 * Math.sin(Math.PI * t)})`;
+    d.style.transform = `translate(${px - 6.5}px,${py - 6.5}px) scale(${1 + 0.7 * Math.sin(Math.PI * t)})`;
+    d.dataset.x = px.toFixed(1); d.dataset.y = py.toFixed(1);
     if (t < 1) requestAnimationFrame(step); else d.remove();
   };
+  step(t0);
   requestAnimationFrame(step);
 }
 function aimBarrel(x, y) {
   const big = $("bigBoard"), c = $("cannon");
   if (!big._c || c.classList.contains("hidden")) return;
-  const cr = big._c[y * SIZE + x].getBoundingClientRect(), cn = c.getBoundingClientRect();
-  const ang = Math.atan2(cr.left + cr.width / 2 - (cn.left + cn.width / 2), cn.bottom - (cr.top + cr.height / 2)) * 180 / Math.PI;
-  $("barrel").style.transform = `rotate(${Math.max(-70, Math.min(70, ang))}deg)`;
+  const cr = big._c[y * SIZE + x].getBoundingClientRect(), pv = barrelPivot();
+  const ang = Math.atan2(cr.left + cr.width / 2 - pv.x, pv.y - (cr.top + cr.height / 2)) * 180 / Math.PI;
+  barrelAng = Math.max(-75, Math.min(75, ang));
+  $("barrel").style.transform = `rotate(${barrelAng}deg)`;
 }
+/* 平板：鎖定畫面大小。iOS Safari 會忽略 user-scalable=no，所以另外擋掉雙指縮放手勢 */
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => e.preventDefault(), {passive: false});
+document.addEventListener("touchmove", e => { if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) e.preventDefault(); }, {passive: false});
+let lastTouchEnd = 0;
+document.addEventListener("touchend", e => {                 // 快速點兩下不放大（按鈕本身的點擊照常）
+  const now = Date.now();
+  if (now - lastTouchEnd < 320 && !e.target.closest("button,input,.cell")) e.preventDefault();
+  lastTouchEnd = now;
+}, {passive: false});
 /* 本局自己的統計（給獲勝彈窗用） */
 let myGame = {shots: 0, hits: 0, sunk: 0};
 function trackShot(m) {
