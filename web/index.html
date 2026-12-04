@@ -63,25 +63,35 @@ table.lb tr.me td{background:#0f3340}
 .banner .sp{flex:1}
 .timer{font:700 20px ui-monospace,Consolas,monospace;min-width:2.2em;text-align:right}
 .boardwrap{width:min(100%,560px);margin:0 auto}
-.board{display:grid;grid-template-columns:1.5em repeat(10,1fr);gap:2px;background:#0a2f48;padding:8px;border-radius:12px;border:1px solid #1f5f86;user-select:none;touch-action:manipulation}
+.board{--pc:#38bdf8;display:grid;grid-template-columns:1.5em repeat(10,1fr);gap:2px;padding:8px;border-radius:12px;user-select:none;touch-action:manipulation;
+  background:color-mix(in srgb,var(--pc) 42%,#06121c);border:1px solid color-mix(in srgb,var(--pc) 70%,#000)}
 .board.small{grid-template-columns:repeat(10,1fr);gap:1px;padding:4px;border-radius:6px}
-.board .lab{display:flex;align-items:center;justify-content:center;color:#7fb4d6;font:600 12px ui-monospace,Consolas,monospace}
-.cell{aspect-ratio:1;background:var(--water);border-radius:3px;position:relative;cursor:default}
+.board .lab{display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--pc) 45%,#fff);font:600 12px ui-monospace,Consolas,monospace}
+.cell{aspect-ratio:1;background:color-mix(in srgb,var(--pc) 26%,#0a1a27);border-radius:3px;position:relative;cursor:default}
 .small .cell{border-radius:1px}
 .clickable .cell:not(.done){cursor:crosshair}
-.clickable .cell:not(.done):hover{background:#1c5680}
-.cell.ship{background:#6b7f92}.cell.reveal{background:#51606e}
-.cell.hitown{background:#7a3a2a}
-.cell.sunkship{background:#4a2a2a}
-.cell.miss::after,.cell.hit::after,.cell.sunk::after,.cell.hitown::after{content:"";position:absolute;inset:18%}
-.cell.miss{background:#16435f}
+.clickable .cell:not(.done):hover{background:color-mix(in srgb,var(--pc) 50%,#0a1a27)}
+.cell.miss::after,.cell.hit::after,.cell.hitmark::after{content:"";position:absolute;inset:18%}
+.cell.miss{background:color-mix(in srgb,var(--pc) 14%,#0a1a27)}
 .cell.miss::after{background:linear-gradient(45deg,transparent 42%,#a9c7dc 42%,#a9c7dc 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#a9c7dc 42%,#a9c7dc 58%,transparent 58%)}
-.cell.hit,.cell.hitown{background:#2a1810}
-.cell.hit::after,.cell.hitown::after{background:var(--amber);transform:rotate(45deg);inset:24%;border-radius:2px;box-shadow:0 0 8px var(--amber)}
-.cell.sunk{background:#3b1414}
-.cell.sunk::after{background:var(--red);transform:rotate(45deg);inset:24%;border-radius:2px}
-.cell.sel{outline:2px solid var(--teal);outline-offset:-2px;background:#1c5680}
-.cell.pv{background:#2a6a8f}
+.cell.hit{background:#2a1810}
+.cell.hit::after,.cell.hitmark::after{background:var(--amber);transform:rotate(45deg);inset:26%;border-radius:2px;box-shadow:0 0 8px var(--amber)}
+.cell.hitmark{z-index:3;background:transparent}
+.cell.sel{outline:2px solid var(--teal);outline-offset:-2px;background:color-mix(in srgb,var(--pc) 55%,#0a1a27)}
+.cell.pv{background:color-mix(in srgb,var(--pc) 60%,#0a1a27)}
+.cell.plc,.cell.plcbad{z-index:3}
+.cell.plc{background:#9fb2c2cc}.cell.plcbad{background:#d0484bcc}
+/* 船艦圖形：用 grid 跨格疊在格子上 */
+.shipshape{z-index:2;pointer-events:none;position:relative}
+.shipshape svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.shipshape .hull{stroke-width:3;vector-effect:non-scaling-stroke}
+.shipshape.own .hull{fill:color-mix(in srgb,var(--pc) 35%,#e3eaf0);stroke:color-mix(in srgb,var(--pc) 50%,#2b3a46)}
+.shipshape.own .bridge,.shipshape.own .gun{fill:color-mix(in srgb,var(--pc) 45%,#6f8294)}
+.shipshape.sunk .hull{fill:color-mix(in srgb,var(--pc) 45%,#3b2b2b);stroke:color-mix(in srgb,var(--pc) 60%,#120c0c)}
+.shipshape.sunk .bridge,.shipshape.sunk .gun{fill:color-mix(in srgb,var(--pc) 30%,#1c1414)}
+.shipshape.reveal .hull{fill:color-mix(in srgb,var(--pc) 20%,#8d99a5);stroke:#46535f;opacity:.85}
+.shipshape.reveal .bridge,.shipshape.reveal .gun{fill:#5d6a76}
+.small .shipshape .gun{display:none}
 .cell.radar{box-shadow:inset 0 0 0 1px #2dd4bf88;background-image:linear-gradient(#2dd4bf22,#2dd4bf22)}
 .cell.radar[data-count]::before{content:attr(data-count);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 14px ui-monospace,Consolas,monospace;color:var(--teal);z-index:2;text-shadow:0 0 4px #000}
 .cell.plc{background:#6b7f92}.cell.plcbad{background:#8a3a3a}
@@ -161,18 +171,18 @@ header button{white-space:nowrap;padding:.4em .8em}
 [data-theme=light] .banner.mine{background:#dff6f2;color:#0b5e56}
 [data-theme=light] .banner.aim{background:#fde9e7;border-color:#f1b3ab;color:#9f2a1e}
 [data-theme=light] .banner.over{background:#fff3d6;color:#7a4b00}
-[data-theme=light] .board{background:#7fb4de;border-color:#5f9ccc}
-[data-theme=light] .board .lab{color:#123a5c}
-[data-theme=light] .clickable .cell:not(.done):hover,[data-theme=light] .cell.sel{background:#8cc2ea}
-[data-theme=light] .cell.pv{background:#9ccbee}
-[data-theme=light] .cell.ship,[data-theme=light] .cell.plc{background:#5f7488}
-[data-theme=light] .cell.reveal{background:#8094a6}
-[data-theme=light] .cell.miss{background:#d6e8f7}
+[data-theme=light] .board{background:color-mix(in srgb,var(--pc) 55%,#fff);border-color:color-mix(in srgb,var(--pc) 75%,#000)}
+[data-theme=light] .board .lab{color:color-mix(in srgb,var(--pc) 50%,#000)}
+[data-theme=light] .cell{background:color-mix(in srgb,var(--pc) 22%,#fff)}
+[data-theme=light] .clickable .cell:not(.done):hover,[data-theme=light] .cell.sel{background:color-mix(in srgb,var(--pc) 45%,#fff)}
+[data-theme=light] .cell.pv{background:color-mix(in srgb,var(--pc) 55%,#fff)}
+[data-theme=light] .cell.miss{background:color-mix(in srgb,var(--pc) 10%,#fff)}
 [data-theme=light] .cell.miss::after{background:linear-gradient(45deg,transparent 42%,#5b7c99 42%,#5b7c99 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#5b7c99 42%,#5b7c99 58%,transparent 58%)}
-[data-theme=light] .cell.hit,[data-theme=light] .cell.hitown{background:#fff1cc}
-[data-theme=light] .cell.sunk{background:#f8d3cf}
-[data-theme=light] .cell.sunkship{background:#b98a84}
+[data-theme=light] .cell.hit{background:#fff1cc}
+[data-theme=light] .cell.hitmark{background:transparent}
 [data-theme=light] .cell.radar[data-count]::before{text-shadow:0 0 3px #fff}
+[data-theme=light] .shipshape.own .hull{fill:color-mix(in srgb,var(--pc) 30%,#5c6d7c);stroke:color-mix(in srgb,var(--pc) 40%,#1d2a35)}
+[data-theme=light] .shipshape.own .bridge,[data-theme=light] .shipshape.own .gun{fill:color-mix(in srgb,var(--pc) 20%,#e7edf2)}
 [data-theme=light] .shipchip i{background:#5f7488}
 [data-theme=light] .shipchip.sel{background:#fff3d6}
 [data-theme=light] .log{background:#fff}
@@ -499,41 +509,65 @@ setInterval(() => { if (loggedIn && !S) refreshLeaderboard(); }, 15000);
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 
 /* ---------------- 棋盤繪製 ---------------- */
+/* 每個格子、標籤都指定 grid 位置，船艦圖形才能用 grid 跨格疊在格子上面，不會擠動格子 */
 function makeBoard(el, small) {
-  el.className = "board" + (small ? " small" : ""); el.innerHTML = ""; el._c = [];
-  if (!small) { el.append(div("lab", "")); for (let x = 0; x < SIZE; x++) el.append(div("lab", COLS[x])); }
+  el.className = "board" + (small ? " small" : ""); el.innerHTML = ""; el._c = []; el._o = small ? 1 : 2; el._sig = "";
+  const put = (d, col, row) => { d.style.gridColumn = col; d.style.gridRow = row; el.append(d); return d; };
+  if (!small) { put(div("lab", ""), 1, 1); for (let x = 0; x < SIZE; x++) put(div("lab", COLS[x]), x + 2, 1); }
   for (let y = 0; y < SIZE; y++) {
-    if (!small) el.append(div("lab", y + 1));
-    for (let x = 0; x < SIZE; x++) { const c = div("cell", ""); c.dataset.x = x; c.dataset.y = y; el._c[y * SIZE + x] = c; el.append(c); }
+    if (!small) put(div("lab", y + 1), 1, y + 2);
+    for (let x = 0; x < SIZE; x++) {
+      const c = put(div("cell", ""), x + el._o, y + el._o); c.dataset.x = x; c.dataset.y = y; el._c[y * SIZE + x] = c;
+    }
   }
+  el._layer = [];
 }
 function div(cls, txt) { const d = document.createElement("div"); d.className = cls; if (txt !== "") d.textContent = txt; return d; }
 
-/* cfg: {inc: Map, own: [{cells,hits,sunk}], reveal: [{cells}], sunk:[{cells}], radars:[], sel, click, hide} */
+/* 船艦圖形（SVG）：船頭朝右（橫放）或朝下（直放），長度 n 格 */
+function shipSvg(n, vertical) {
+  const W = n * 100, P = (x, y) => vertical ? `${y} ${x}` : `${x} ${y}`;
+  const hull = `M${P(10, 36)} Q${P(8, 26)} ${P(22, 24)} L${P(W - 46, 22)} Q${P(W - 14, 28)} ${P(W - 5, 50)} Q${P(W - 14, 72)} ${P(W - 46, 78)} L${P(22, 76)} Q${P(8, 74)} ${P(10, 64)} Z`;
+  let deck = "";
+  const bridge = Math.max(0, Math.floor((n - 1) / 2));
+  for (let i = 0; i < n; i++) {
+    if (i === n - 1) { deck += `<circle class="gun" cx="${vertical ? 50 : i * 100 + 30}" cy="${vertical ? i * 100 + 30 : 50}" r="9"/>`; continue; }
+    if (i === bridge) {
+      const [x, y, w, h] = vertical ? [34, i * 100 + 18, 32, 64] : [i * 100 + 18, 34, 64, 32];
+      deck += `<rect class="bridge" x="${x}" y="${y}" width="${w}" height="${h}" rx="5"/>`;
+    } else {
+      deck += `<circle class="gun" cx="${vertical ? 50 : i * 100 + 50}" cy="${vertical ? i * 100 + 50 : 50}" r="11"/>`;
+    }
+  }
+  const [vw, vh] = vertical ? [100, W] : [W, 100];
+  return `<svg viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="none"><path class="hull" d="${hull}"/>${deck}</svg>`;
+}
+
+/* cfg: {color, inc: Map, own: [{cells,hits,sunk}], reveal: [{cells}], sunk:[{cells}], radars:[], sel, click, hide} */
 function drawBoard(el, cfg, small) {
   if (!el._c) makeBoard(el, small);
+  if (cfg.color) el.style.setProperty("--pc", cfg.color);         // 板子用這位玩家選的顏色
   el.classList.toggle("clickable", !!cfg.click);
-  const own = new Map(), rev = new Set(), sunkc = new Set(), radar = new Map();
-  for (const s of cfg.own || []) for (const c of s.cells) own.set(key(c[0], c[1]), s);
-  for (const s of cfg.reveal || []) for (const c of s.cells) rev.add(key(c[0], c[1]));
-  for (const s of cfg.sunk || []) for (const c of s.cells) sunkc.add(key(c[0], c[1]));
+  const radar = new Map(), shipCell = new Set(), ships = [], seen = new Set();
+  const addShip = (s, kind) => {
+    const sig = s.cells.map(c => c.join(",")).sort().join(";");
+    if (seen.has(sig)) return; seen.add(sig);
+    ships.push({cells: s.cells, kind}); for (const c of s.cells) shipCell.add(key(c[0], c[1]));
+  };
+  if (!cfg.hide) for (const s of cfg.own || []) addShip(s, s.sunk ? "sunk" : "own");
+  for (const s of cfg.sunk || []) addShip(s, "sunk");                  // 擊沉的船：直接畫出整艘船，不再顯示火花
+  for (const s of cfg.reveal || []) addShip(s, "reveal");
   for (const r of cfg.radars || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = r.x + dx, y = r.y + dy; if (x >= 0 && y >= 0 && x < SIZE && y < SIZE) radar.set(key(x, y), dx === 0 && dy === 0 ? r.count : "");
   }
+  const sunkCells = new Set(ships.filter(s => s.kind === "sunk").flatMap(s => s.cells.map(c => key(c[0], c[1]))));
   const now = Date.now();
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const k = key(x, y), c = el._c[y * SIZE + x], inc = cfg.inc && cfg.inc.get(k);
     let cls = "cell";
-    if (own.has(k) && !cfg.hide) {
-      const s = own.get(k);
-      cls += s.sunk ? " sunkship" : inc ? " hitown" : " ship";
-    } else if (rev.has(k)) cls += " reveal" + (inc ? "" : "");
-    if (inc) {
-      if (own.has(k) && !cfg.hide) { /* 已在上面處理 */ }
-      else cls += " " + (inc === "miss" ? "miss" : inc === "sunk" ? "sunk" : (rev.has(k) ? "hit" : "hit"));
-      cls += " done";
-    }
-    if (sunkc.has(k) && !inc) cls += " sunk done";
+    if (shipCell.has(k)) cls += " under";
+    if (sunkCells.has(k)) cls += " done";
+    else if (inc) cls += " done " + (inc === "miss" ? "miss" : shipCell.has(k) ? "hitmark" : "hit");
     if (radar.has(k)) cls += " radar";
     if (cfg.sel && cfg.sel.x === x && cfg.sel.y === y) cls += " sel";
     const f = cfg.fkey && flashes[cfg.fkey + ":" + k];
@@ -542,6 +576,22 @@ function drawBoard(el, cfg, small) {
     if (c.className !== cls) c.className = cls;
     const rc = radar.get(k);
     if (rc !== undefined && rc !== "") c.dataset.count = rc; else if (c.dataset.count) delete c.dataset.count;
+  }
+  // 船艦圖層：內容沒變就不重建
+  const sig = JSON.stringify(ships);
+  if (el._sig !== sig) {
+    el._sig = sig;
+    for (const d of el._layer) d.remove();
+    el._layer = [];
+    for (const s of ships) {
+      const xs = s.cells.map(c => c[0]), ys = s.cells.map(c => c[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), vertical = new Set(xs).size === 1 && s.cells.length > 1;
+      const d = div("shipshape " + s.kind, "");
+      d.style.gridColumn = `${x0 + el._o} / span ${vertical ? 1 : s.cells.length}`;
+      d.style.gridRow = `${y0 + el._o} / span ${vertical ? s.cells.length : 1}`;
+      d.innerHTML = shipSvg(s.cells.length, vertical);
+      el.append(d); el._layer.push(d);
+    }
   }
   el.onclick = cfg.click ? ev => { const t = ev.target.closest(".cell"); if (t) cfg.click(+t.dataset.x, +t.dataset.y); } : null;
   el.onmousemove = cfg.hover ? ev => { const t = ev.target.closest(".cell"); cfg.hover(t ? +t.dataset.x : -1, t ? +t.dataset.y : -1); } : null;
@@ -691,7 +741,7 @@ function renderBattle() {
     }
   }
   // 大圖
-  const cfg = {inc: new Map((b ? b.incoming : []).map(a => [key(a[0], a[1]), a[2]])), sunk: b ? b.sunk : [], fkey: viewName, radars: [], cls: {}};
+  const cfg = {color: b && b.color, inc: new Map((b ? b.incoming : []).map(a => [key(a[0], a[1]), a[2]])), sunk: b ? b.sunk : [], fkey: viewName, radars: [], cls: {}};
   if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover; }
   if (b && b.reveal) cfg.reveal = b.reveal;
   if (isMe && ph === "OVER" && st.me) cfg.reveal = st.me.ships;
@@ -768,7 +818,7 @@ function renderPlacing() {
   const occ = new Map();
   for (const [id, s] of Object.entries(place.ships)) for (const [x, y] of cellsOf(id, s)) occ.set(key(x, y), id);
   const own = Object.entries(place.ships).map(([id, s]) => ({cells: cellsOf(id, s), hits: [], sunk: false}));
-  const cfg = {own, inc: new Map(), cls: {}, fkey: "me"};
+  const cfg = {own, inc: new Map(), cls: {}, fkey: "me", color: colorOf(st.you)};
   if (!place.ready) {
     cfg.click = (x, y) => placeAt(x, y);
     cfg.hover = (x, y) => {
@@ -841,7 +891,7 @@ function renderThumbs() {
     const isMe = b.name === st.you;
     t.className = "thumb" + (b.name === viewName ? " view" : "") + (isMe ? " me" : "") + (!b.alive ? " dead" : "");
     t._nm.innerHTML = `<span class="cdot" style="background:${b.color}"></span><span>${esc(b.name)}${isMe ? L("（你）", " (you)") : ""}${teamTxt(b)}</span><span class="muted">${b.alive ? L(b.ships_left + " 艘", b.ships_left + " ships") : L("淘汰", "out")}${!b.online && b.alive ? L(" · 離線", " · offline") : ""}</span>`;
-    const cfg = {inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
+    const cfg = {color: b.color, inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
     if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover && st.phase === "BATTLE"; }
     if (b.reveal) cfg.reveal = b.reveal;
     if (isMe && st.phase === "OVER" && st.me) cfg.reveal = st.me.ships;
