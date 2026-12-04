@@ -978,6 +978,7 @@ class Server:
                 continue
             with self.lock:
                 info = {"magic": HERE_MAGIC, "name": self.name, "port": self.port,
+                        "web_port": self.web.port if getattr(self, "web", None) else None,
                         "players": sum(1 for q in self.players.values() if q.online),
                         "rooms": len(self.rooms)}
             try:

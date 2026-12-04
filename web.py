@@ -11,6 +11,7 @@
 WebSocket 協定（RFC 6455）：先用 HTTP 的 Upgrade 握手，之後在同一條 TCP 連線上改傳 frame。
 """
 import base64
+import collections
 import hashlib
 import json
 import logging
@@ -133,9 +134,29 @@ def frame(op, payload):
     return head + payload
 
 
+class LogBuffer(logging.Handler):
+    """把 Server 日誌留最近 500 行，給主機的網頁「Server 日誌」面板讀"""
+    def __init__(self):
+        super().__init__()
+        self.lines = collections.deque(maxlen=500)
+        self.seq = 0
+        self.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+
+    def emit(self, record):
+        try:
+            self.seq += 1
+            self.lines.append((self.seq, self.format(record)))
+        except Exception:
+            pass
+
+
 class WebServer:
     def __init__(self, server, host, port):
         self.server = server
+        self.logbuf = LogBuffer()
+        log.addHandler(self.logbuf)
+        if log.getEffectiveLevel() > logging.INFO:
+            log.setLevel(logging.INFO)
         self.host, self.port = host, port
         self.root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
         self.sock = None
@@ -179,7 +200,7 @@ class WebServer:
             if ":" in ln:
                 k, v = ln.split(":", 1)
                 headers[k.strip().lower()] = v.strip()
-        return method, path.split("?", 1)[0], headers, rest
+        return method, path, headers, rest
 
     def respond(self, c, status, body, ctype="text/plain; charset=utf-8"):
         if isinstance(body, str):
@@ -193,16 +214,30 @@ class WebServer:
             req = self.read_request(c)
             if not req:
                 return
-            method, path, headers, rest = req
+            method, full, headers, rest = req
+            path, _, rawq = full.partition("?")
             if path == "/ws" and headers.get("upgrade", "").lower() == "websocket":
                 return self.websocket(c, addr, headers, rest)
             if method != "GET":
                 return self.respond(c, "405 Method Not Allowed", "只支援 GET")
             if path == "/health":
                 return self.respond(c, "200 OK", "ok")
+            if path == "/api/log":
+                # 只給主機本人看（從本機 127.0.0.1 連進來、且不是經過反向代理）
+                if addr[0] not in ("127.0.0.1", "::1") or "x-forwarded-for" in headers:
+                    return self.respond(c, "403 Forbidden", "只有主機本機可以看 Server 日誌")
+                q = dict(kv.split("=", 1) for kv in rawq.split("&") if "=" in kv)
+                try:
+                    since = int(q.get("since", 0))
+                except ValueError:
+                    since = 0
+                rows = [[n, t] for n, t in list(self.logbuf.lines) if n > since]
+                return self.respond(c, "200 OK", json.dumps({"lines": rows, "seq": self.logbuf.seq}, ensure_ascii=False), TYPES[".json"])
             if path == "/api/info":
                 from server import local_ips              # 分享按鈕用：主機在區網裡的 IP（從本機開網頁時，網址裡只有 127.0.0.1）
-                body = json.dumps({"ips": local_ips(), "web_port": self.port, "name": self.server.name}, ensure_ascii=False)
+                local = addr[0] in ("127.0.0.1", "::1") and "x-forwarded-for" not in headers
+                body = json.dumps({"ips": local_ips(), "web_port": self.port, "name": self.server.name,
+                                   "tcp_port": self.server.port, "is_host": local}, ensure_ascii=False)
                 return self.respond(c, "200 OK", body, TYPES[".json"])
             if path == "/api/leaderboard":
                 body = json.dumps({"rows": self.server.store.leaderboard(20),

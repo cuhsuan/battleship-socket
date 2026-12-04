@@ -154,6 +154,25 @@ header button{white-space:nowrap;padding:.4em .8em}
 #shareUrl{width:100%;font:13px ui-monospace,Consolas,monospace;text-align:center;margin-bottom:10px}
 #overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;font-size:18px;text-align:center}
 .help{font-size:13px;color:var(--dim);line-height:1.7}
+/* 砲彈與砲台 */
+.shell{position:fixed;left:0;top:0;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#fbbf24 40%,#b45309);box-shadow:0 0 12px #fbbf24;z-index:20;pointer-events:none}
+.boardwrap{position:relative}
+#cannon{position:relative;height:46px;margin-top:-4px;display:flex;justify-content:center;pointer-events:none}
+#cannon .base{position:absolute;bottom:0;width:46px;height:24px;border-radius:24px 24px 6px 6px;background:var(--pc,#38bdf8);border:2px solid #0006}
+#cannon .barrel{position:absolute;bottom:14px;width:12px;height:38px;border-radius:5px;background:#3b4653;border:2px solid #0008;transform-origin:50% 100%;transition:transform .15s}
+#cannon .lbl{position:absolute;bottom:2px;left:calc(50% + 32px);font-size:12px;color:var(--dim);white-space:nowrap}
+/* 底部抽屜：封包監看＋Server 日誌 */
+#drawer{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:160px;background:var(--panel);border-top:1px solid var(--line);z-index:15;display:grid;grid-template-columns:1fr;gap:0}
+#drawer.two{grid-template-columns:1.4fr 1fr}
+#drawer .pane{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+#drawer .ph{padding:6px 12px;font-size:12px;color:var(--dim);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+#drawer .ph b{color:var(--text)}
+#drawer .pb{flex:1;overflow:auto;padding:6px 12px;font:12px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+#drawer .out{color:var(--amber)}#drawer .in{color:var(--teal)}#drawer .er{color:var(--red)}
+#drawer .tm{color:var(--dim);margin-right:6px}
+#hostLog .pb{color:var(--text)}
+body.drawer-open main{padding-bottom:36vh}
+@media(max-width:700px){#drawer.two{grid-template-columns:1fr}#drawer.two #hostLog{display:none}}
 /* ---------------- 淺色主題 ---------------- */
 [data-theme=light]{--bg:#eef3f8;--panel:#ffffff;--panel2:#f3f6fa;--line:#cfdae5;--text:#13212e;--dim:#5d7083;--teal:#0f9488;--amber:#c97a06;--red:#d63c2e;--blue:#0284c7;--water:#bcd9f2;--water2:#a9cdee;color-scheme:light}
 [data-theme=dark]{color-scheme:dark}
@@ -200,6 +219,7 @@ header button{white-space:nowrap;padding:.4em .8em}
   <div class="sp"></div>
   <button id="btnTheme" title="深色／淺色"></button>
   <button id="btnLang" title="中文／English"></button>
+  <button id="btnPackets" data-en="Packets" title="封包監看">封包</button>
   <button id="btnShare" data-en="Share" data-en-title="Share link & QR code" title="分享網址與 QR Code">分享</button>
   <span class="pill" id="who"></span>
   <span class="pill" id="conn"><span class="dot"></span><span id="connTxt">尚未連線</span></span>
@@ -286,7 +306,7 @@ header button{white-space:nowrap;padding:.4em .8em}
       </div>
       <div id="battlePane" class="hidden">
         <div class="tray" id="tray"></div>
-        <div class="boardwrap"><div id="bigBoard"></div></div>
+        <div class="boardwrap"><div id="bigBoard"></div><div id="cannon" class="hidden"><div class="barrel" id="barrel"></div><div class="base"></div><span class="lbl" id="cannonLbl"></span></div></div>
         <div class="tools" id="tools"></div>
         <div class="help" style="text-align:center;margin-top:8px" id="toolHelp"></div>
       </div>
@@ -312,6 +332,10 @@ header button{white-space:nowrap;padding:.4em .8em}
     </div>
     <div class="help" style="margin-top:10px" data-en="Phones must be on the same Wi-Fi or hotspot as the host. Scan the QR code with the camera to open the game.">手機要和主機連同一個 Wi-Fi 或熱點，用相機掃 QR Code 就能直接開網頁加入。</div>
   </div>
+</div>
+<div id="drawer" class="hidden">
+  <div class="pane"><div class="ph"><b data-en="TCP/WebSocket packet monitor">封包監看</b><span data-en="→ sent  ← received (one JSON per message)">→ Client 送出　← Server 回應／推播（每則一個 JSON）</span></div><div class="pb" id="pktLog"></div></div>
+  <div class="pane hidden" id="hostLog"><div class="ph"><b data-en="Server log (you are the host)">Server 日誌（你是主機）</b></div><div class="pb" id="srvLog"></div></div>
 </div>
 <div id="toast"></div>
 <div id="overlay" class="hidden"></div>
@@ -386,7 +410,7 @@ function connect() {
   ws = new WebSocket(`${proto}//${location.host}/ws`);
   setConn(L("連線中…", "Connecting…"), "");
   ws.onopen = () => { lastRecv = Date.now(); setConn(L("已連線", "Connected"), "ok"); if (wantLogin) doLogin(); };
-  ws.onmessage = ev => { lastRecv = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+  ws.onmessage = ev => { lastRecv = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.cmd !== "PING") pkt("in", m, ev.data); onMsg(m); };
   ws.onclose = () => {
     setConn(L("連線中斷", "Disconnected"), "bad");
     ws = null;
@@ -401,7 +425,38 @@ function setConn(txt, cls) {
 }
 function showOverlay(txt) { const o = $("overlay"); o.textContent = txt; o.classList.remove("hidden"); }
 function hideOverlay() { $("overlay").classList.add("hidden"); }
-function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
+function send(o) { if (ws && ws.readyState === 1) { const s = JSON.stringify(o); ws.send(s); pkt("out", o, s); return true; } return false; }
+/* 封包監看：列出每一則送出／收到的 JSON（PING 不列，憑證遮住，局面資料縮短） */
+let pktOpen = false;
+const pktBuf = [];
+function pkt(dir, o, raw) {
+  if (o && (o.cmd === "PING")) return;
+  let s = raw.replace(/"token":\s*"[0-9a-f]+"/g, '"token":"••••••"');
+  if (o && o.event === "STATE") s = `{"event":"STATE","phase":"${o.phase}","turn":${JSON.stringify(o.turn || null)}, …${L("棋盤資料", "board data")}}`;
+  else if (o && o.event === "LOBBY") s = `{"event":"LOBBY","online":${o.online},"rooms":[…${(o.rooms || []).length}]}`;
+  if (s.length > 320) s = s.slice(0, 320) + "…";
+  pktBuf.push([new Date().toTimeString().slice(0, 8), dir === "out" ? "out" : (o && o.ok === false ? "er" : "in"), (dir === "out" ? "→ " : "← ") + s]);
+  if (pktBuf.length > 300) pktBuf.shift();
+  if (pktOpen) drawPkts();
+}
+function drawPkts() {
+  const el = $("pktLog"), stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  el.innerHTML = pktBuf.map(([t, c, s]) => `<div class="${c}"><span class="tm">${t}</span>${esc(s)}</div>`).join("");
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+let srvSeq = 0;
+function pollServerLog() {
+  if (!pktOpen || !(siteInfo && siteInfo.is_host)) return;
+  fetch("/api/log?since=" + srvSeq).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d || !d.lines.length) return;
+    srvSeq = d.seq;
+    const el = $("srvLog"), stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    for (const [, t] of d.lines) { const x = document.createElement("div"); x.textContent = t; el.append(x); }
+    while (el.childNodes.length > 500) el.firstChild.remove();
+    if (stick) el.scrollTop = el.scrollHeight;
+  }).catch(() => {});
+}
+setInterval(pollServerLog, 1000);
 function cmd(c, extra) {
   return new Promise(res => {
     if (!send(Object.assign({cmd: c}, extra || {}))) return res({ok: false, msg: L("尚未連線", "Not connected")});
@@ -554,8 +609,9 @@ function drawBoard(el, cfg, small) {
     if (seen.has(sig)) return; seen.add(sig);
     ships.push({cells: s.cells, kind}); for (const c of s.cells) shipCell.add(key(c[0], c[1]));
   };
-  if (!cfg.hide) for (const s of cfg.own || []) addShip(s, s.sunk ? "sunk" : "own");
-  for (const s of cfg.sunk || []) addShip(s, "sunk");                  // 擊沉的船：直接畫出整艘船，不再顯示火花
+  const flying = s => cfg.who && s.cells.some(c => inFlight(cfg.who, key(c[0], c[1])));
+  if (!cfg.hide) for (const s of cfg.own || []) addShip(s, s.sunk && !flying(s) ? "sunk" : "own");
+  for (const s of cfg.sunk || []) if (!flying(s)) addShip(s, "sunk");                  // 擊沉的船：直接畫出整艘船，不再顯示火花
   for (const s of cfg.reveal || []) addShip(s, "reveal");
   for (const r of cfg.radars || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = r.x + dx, y = r.y + dy; if (x >= 0 && y >= 0 && x < SIZE && y < SIZE) radar.set(key(x, y), dx === 0 && dy === 0 ? r.count : "");
@@ -563,7 +619,7 @@ function drawBoard(el, cfg, small) {
   const sunkCells = new Set(ships.filter(s => s.kind === "sunk").flatMap(s => s.cells.map(c => key(c[0], c[1]))));
   const now = Date.now();
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    const k = key(x, y), c = el._c[y * SIZE + x], inc = cfg.inc && cfg.inc.get(k);
+    const k = key(x, y), c = el._c[y * SIZE + x], inc = cfg.inc && !(cfg.who && inFlight(cfg.who, k)) ? cfg.inc.get(k) : undefined;
     let cls = "cell";
     if (shipCell.has(k)) cls += " under";
     if (sunkCells.has(k)) cls += " done";
@@ -571,7 +627,7 @@ function drawBoard(el, cfg, small) {
     if (radar.has(k)) cls += " radar";
     if (cfg.sel && cfg.sel.x === x && cfg.sel.y === y) cls += " sel";
     const f = cfg.fkey && flashes[cfg.fkey + ":" + k];
-    if (f && now - f.t < 800) cls += " f-" + (f.result === "miss" ? "miss" : "hit");
+    if (f && now >= f.t && now - f.t < 800) cls += " f-" + (f.result === "miss" ? "miss" : "hit");
     if (cfg.cls && cfg.cls[k]) cls += " " + cfg.cls[k];
     if (c.className !== cls) c.className = cls;
     const rc = radar.get(k);
@@ -741,17 +797,20 @@ function renderBattle() {
     }
   }
   // 大圖
-  const cfg = {color: b && b.color, inc: new Map((b ? b.incoming : []).map(a => [key(a[0], a[1]), a[2]])), sunk: b ? b.sunk : [], fkey: viewName, radars: [], cls: {}};
+  const cfg = {who: viewName, color: b && b.color, inc: new Map((b ? b.incoming : []).map(a => [key(a[0], a[1]), a[2]])), sunk: b ? b.sunk : [], fkey: viewName, radars: [], cls: {}};
   if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover; }
   if (b && b.reveal) cfg.reveal = b.reveal;
   if (isMe && ph === "OVER" && st.me) cfg.reveal = st.me.ships;
   if (isTarget && st.me) cfg.radars = st.me.radars.filter(r => r.target === viewName);
   if (isTarget && myTurn) {
     cfg.sel = sel; cfg.click = (x, y) => pickCell(x, y);
-    cfg.hover = (x, y) => { hoverPreview(x, y); };
+    cfg.hover = (x, y) => { hoverPreview(x, y); if (x >= 0) aimBarrel(x, y); };
   }
   if (!big._c) makeBoard(big, false);
   drawBoard(big, cfg, false);
+  const cn = $("cannon"), showCannon = mine && ph === "BATTLE";
+  cn.classList.toggle("hidden", !showCannon);
+  if (showCannon) { cn.style.setProperty("--pc", colorOf(st.you)); $("cannonLbl").textContent = L(`${st.you}（你）的砲台`, `${st.you} (you) — cannon`); }
   // 工具列
   renderTools(isTarget, myTurn, b);
 }
@@ -805,6 +864,7 @@ function doAttack() {
 
 /* ---- 佈陣 ---- */
 function renderPlacing() {
+  $("cannon").classList.add("hidden");
   const st = S, big = $("bigBoard"), tray = $("tray"), tools = $("tools");
   $("banner").className = "banner"; $("banner").textContent = st.me && st.me.ready ? L("佈陣完成，等待其他玩家…", "Ready — waiting for the others…") : L("佈陣：選一艘船，再點棋盤放下（可旋轉）。船的位置只會送到 Server，對手看不到。", "Place your fleet: pick a ship, then click the board (rotate if needed). Only the server sees your ships.");
   tray.innerHTML = "";
@@ -891,7 +951,7 @@ function renderThumbs() {
     const isMe = b.name === st.you;
     t.className = "thumb" + (b.name === viewName ? " view" : "") + (isMe ? " me" : "") + (!b.alive ? " dead" : "");
     t._nm.innerHTML = `<span class="cdot" style="background:${b.color}"></span><span>${esc(b.name)}${isMe ? L("（你）", " (you)") : ""}${teamTxt(b)}</span><span class="muted">${b.alive ? L(b.ships_left + " 艘", b.ships_left + " ships") : L("淘汰", "out")}${!b.online && b.alive ? L(" · 離線", " · offline") : ""}</span>`;
-    const cfg = {color: b.color, inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
+    const cfg = {who: b.name, color: b.color, inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
     if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover && st.phase === "BATTLE"; }
     if (b.reveal) cfg.reveal = b.reveal;
     if (isMe && st.phase === "OVER" && st.me) cfg.reveal = st.me.ships;
@@ -917,12 +977,18 @@ const nm = n => `<b style="color:${colorOf(n)}">${esc(n)}</b>`;
 function onEvent(m) {
   switch (m.event) {
     case "SHOT": {
-      flashes[m.target + ":" + key(m.x, m.y)] = {t: Date.now(), result: m.result};
-      flashes["t:" + m.target + ":" + key(m.x, m.y)] = {t: Date.now(), result: m.result};
+      const land = Date.now() + FLIGHT;                       // 砲彈落地後才揭曉結果
+      landing[m.target + ":" + key(m.x, m.y)] = land;
+      flashes[m.target + ":" + key(m.x, m.y)] = {t: land, result: m.result};
+      flashes["t:" + m.target + ":" + key(m.x, m.y)] = {t: land, result: m.result};
+      fireShell(m.by, m.target, m.x, m.y);
       const txt = m.result === "miss" ? L("未命中", "miss") : m.result === "hit" ? L("命中！", "HIT!") : L(`擊沉${m.ship}！`, `sank the ${shipByZh(m.ship)}!`);
       logLine(`${nm(m.by)} → ${nm(m.target)} ${m.at} ${txt}`, m.result === "miss" ? "" : m.result === "hit" ? "warn" : "bad");
-      if (m.result !== "miss") { const b = $("bigBoard"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
-      setTimeout(() => { if (S) render(); }, 850);
+      setTimeout(() => {
+        if (S) render();
+        if (m.result !== "miss" && viewName === m.target) { const b = $("bigBoard"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
+      }, FLIGHT + 10);
+      setTimeout(() => { if (S) render(); }, FLIGHT + 850);
       break;
     }
     case "RADAR": { const t = L(m.msg, `Radar: ${m.count} ship cell(s) remain around ${m.at}`); logLine(esc(t), "good"); toast(t, true); break; }
@@ -937,6 +1003,34 @@ function onEvent(m) {
     case "GAME_OVER": logLine(L(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, `Game over — winner: ${esc((m.winners || []).join(" & ") || "none")}`), "good"); break;
     default: if (m.msg) logLine(L(esc(m.msg), enEvent(m)), m.event === "AGAIN" ? "warn" : "");
   }
+}
+const FLIGHT = 520;
+const landing = {};          // "名字:x,y" -> 砲彈落地時間；之前先不顯示結果
+const inFlight = (who, k) => { const t = landing[who + ":" + k]; return t && Date.now() < t; };
+function fireShell(by, target, x, y) {
+  const big = $("bigBoard");
+  if (!S || viewName !== target || !big._c || $("battlePane").classList.contains("hidden")) return;
+  const cell = big._c[y * SIZE + x], br = big.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+  const cn = $("cannon").getBoundingClientRect();
+  const sx = cn.width ? cn.left + cn.width / 2 : br.left + br.width / 2, sy = cn.width ? cn.top + 10 : br.bottom + 30;
+  const ex = cr.left + cr.width / 2, ey = cr.top + cr.height / 2, h = Math.max(90, (sy - ey) * 0.45);
+  if (by === S.you) aimBarrel(x, y);
+  const d = div("shell", ""); document.body.append(d);
+  const t0 = performance.now();
+  const step = now => {
+    const t = Math.min(1, (now - t0) / FLIGHT);
+    const px = sx + (ex - sx) * t, py = sy + (ey - sy) * t - 4 * h * t * (1 - t);
+    d.style.transform = `translate(${px - 6}px,${py - 6}px) scale(${1 + 0.7 * Math.sin(Math.PI * t)})`;
+    if (t < 1) requestAnimationFrame(step); else d.remove();
+  };
+  requestAnimationFrame(step);
+}
+function aimBarrel(x, y) {
+  const big = $("bigBoard"), c = $("cannon");
+  if (!big._c || c.classList.contains("hidden")) return;
+  const cr = big._c[y * SIZE + x].getBoundingClientRect(), cn = c.getBoundingClientRect();
+  const ang = Math.atan2(cr.left + cr.width / 2 - (cn.left + cn.width / 2), cn.bottom - (cr.top + cr.height / 2)) * 180 / Math.PI;
+  $("barrel").style.transform = `rotate(${Math.max(-70, Math.min(70, ang))}deg)`;
 }
 function enEvent(m) {
   const who = m.player ? nm(m.player) : (m.by ? nm(m.by) : "");
@@ -1013,6 +1107,17 @@ function tryAutoJoin() {
     else toast(errText(r));
   });
 }
+
+/* 封包監看抽屜 */
+$("btnPackets").onclick = () => {
+  pktOpen = !pktOpen;
+  $("drawer").classList.toggle("hidden", !pktOpen);
+  document.body.classList.toggle("drawer-open", pktOpen);
+  $("btnPackets").classList.toggle("go", pktOpen);
+  const host = !!(siteInfo && siteInfo.is_host);
+  $("hostLog").classList.toggle("hidden", !host); $("drawer").classList.toggle("two", host);
+  if (pktOpen) { drawPkts(); pollServerLog(); }
+};
 
 /* 語言／主題切換（記在瀏覽器） */
 let myStats = null;
