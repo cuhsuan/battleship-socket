@@ -45,6 +45,7 @@ cs = [Client("127.0.0.1", web, n) for n in names]
 r = cs[0].cmd("CREATE", capacity=3)
 check(r["ok"] and r["mode"] == "ffa", "建立 3 人混戰房間")
 code = r["code"]
+check(cs[0].cmd("SETTINGS", rules="special", chain=True, radar=1, cross=1)["ok"], "房主設定特殊模式")
 for c in cs[1:]:
     check(c.cmd("JOIN", code=code)["ok"], f"{c.name} 加入")
 cs[0].wait(lambda s: s["phase"] == "PLACING")

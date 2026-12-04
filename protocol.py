@@ -13,7 +13,8 @@ HERE_MAGIC = "BATTLESHIP_HERE_V1"
 MIN_PLAYERS, MAX_PLAYERS = 2, 4
 HEARTBEAT = 5                  # Client 每 5 秒送一次 PING
 DEAD_AFTER = 20                # 20 秒沒收到任何資料就視為斷線
-BOT_PREFIX = "AI·"             # 機器人暱稱開頭
+BOT_PREFIX = "AI·"
+ITEM_MAX = 3                   # 特殊模式每種道具最多幾個（房主設定）             # 機器人暱稱開頭
 
 # 可選的板子顏色（同一房間不能重複；聊天、戰況裡這位玩家的文字也用同一個顏色）
 COLORS = ["#ff6b5b", "#38bdf8", "#fbbf24", "#4ade80", "#a78bfa", "#f472b6", "#fb923c", "#2dd4bf"]
@@ -161,6 +162,7 @@ ERRORS = {
     "E_EMOTE": "沒有這個表情",
     "E_COLOR": "這個顏色已經有人用了",
     "E_ITEM": "這個道具已經用完了",
+    "E_SETTINGS": "房間設定不合法",
 }
 
 

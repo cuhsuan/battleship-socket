@@ -15,6 +15,7 @@ cs = [Client("127.0.0.1", web, n) for n in ["子", "丑", "寅", "卯"]]
 r = cs[0].cmd("CREATE", mode="2v2", capacity=2)
 check(r["ok"] and r["mode"] == "2v2", "建立 2v2 房間（capacity 參數被忽略，固定 4 人）")
 code = r["code"]
+cs[0].cmd("SETTINGS", rules="special")
 check(cs[0].cmd("START")["code"] == "E_NOT_ENOUGH", "只有 1 人時房主不能開始")
 for c in cs[1:]:
     check(c.cmd("JOIN", code=code)["ok"], f"{c.name} 加入")

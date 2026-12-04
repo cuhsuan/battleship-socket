@@ -127,6 +127,16 @@ table.lb tr.me td{background:#0f3340}
 header button{white-space:nowrap;padding:.4em .8em}
 @media(max-width:560px){header .logo small{display:none}header{gap:8px;padding:8px 10px}}
 .banner:empty{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:.45em .9em}
+.seg button.on{background:var(--teal);color:#021a17;font-weight:700}
+.seg button:disabled{opacity:1;cursor:default}
+.setrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.setrow .lbl{width:5.5em;color:var(--dim);font-size:13px}
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.stepper button{padding:.2em .7em}
+.stepper b{min-width:1.4em;text-align:center;font:700 16px ui-monospace,Consolas,monospace}
+#setCard{margin-bottom:12px}
 #shareBox{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
 #shareBox .card{max-width:380px;width:100%;text-align:center}
 #shareBox canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;border-radius:8px;margin:6px auto 10px;display:block}
@@ -191,6 +201,7 @@ header button{white-space:nowrap;padding:.4em .8em}
   <div class="topline">
     <span class="code" id="roomCode"></span>
     <span class="tag" id="modeTag"></span>
+    <span class="tag" id="rulesTag"></span>
     <span class="muted" id="phaseTxt"></span>
     <span style="flex:1"></span>
     <button id="btnInvite">邀請（QR）</button>
@@ -201,6 +212,16 @@ header button{white-space:nowrap;padding:.4em .8em}
   <div class="banner" id="banner"></div>
   <div class="roomgrid">
     <div>
+      <div id="setCard" class="card hidden">
+        <h3 style="margin-bottom:4px">遊戲設定 <span class="muted" id="setWho" style="font-weight:400;font-size:13px"></span></h3>
+        <div class="setrow"><span class="lbl">模式</span><div class="seg" id="segRules"></div></div>
+        <div id="specialRows">
+          <div class="setrow"><span class="lbl">攻擊方式</span><div class="seg" id="segChain"></div></div>
+          <div class="setrow"><span class="lbl">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted">每人每局次數</span></div>
+          <div class="setrow"><span class="lbl">十字砲彈</span><div class="stepper" id="stCross"></div><span class="muted">每人每局次數</span></div>
+        </div>
+        <div class="help" id="setHelp"></div>
+      </div>
       <div id="waitPane" class="card hidden">
         <h3>等待玩家</h3>
         <div class="plist" id="plist"></div>
@@ -372,7 +393,7 @@ function renderLobby() {
     const d = document.createElement("div"); d.className = "roomitem";
     const joinable = r.phase === "WAITING" && r.players.length < r.capacity;
     const phase = {WAITING: "等待中", PLACING: "佈陣中", BATTLE: "交戰中", OVER: "已結束"}[r.phase];
-    d.innerHTML = `<b>${r.code}</b><span class="tag ${r.mode === "2v2" ? "t2" : ""}">${r.mode === "2v2" ? "2v2" : "混戰"}</span>` +
+    d.innerHTML = `<b>${r.code}</b><span class="tag ${r.mode === "2v2" ? "t2" : ""}">${r.mode === "2v2" ? "2v2" : "混戰"}</span><span class="tag ${r.rules === "special" ? "t2" : ""}">${r.rules === "special" ? "特殊" : "一般"}</span>` +
       `<span style="flex:1">${esc(r.owner)} 等 ${r.players.length}/${r.capacity} 人 <span class="muted">· ${phase}${r.spectators ? " · " + r.spectators + " 人觀戰" : ""}</span></span>`;
     const j = document.createElement("button"); j.textContent = "加入"; j.disabled = !joinable; j.onclick = () => cmd("JOIN", {code: r.code}).then(err);
     const w = document.createElement("button"); w.textContent = "觀戰"; w.onclick = () => cmd("JOIN", {code: r.code, spectate: true}).then(err);
@@ -471,10 +492,51 @@ function renderRoom() {
     if (ph === "OVER") { viewName = null; }
     prevPhase = ph;
   }
+  renderSettings();
   if (ph === "WAITING") renderWaiting();
   else renderBattle();
   renderThumbs();
   renderEmotes();
+}
+
+function rulesText(s) {
+  if (!s || s.rules === "normal") return "一般模式";
+  return `特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${s.items.radar}／十字 ${s.items.cross}`;
+}
+function renderSettings() {
+  const st = S, s = st.settings || {rules: "normal", chain: true, items: {radar: 0, cross: 0}};
+  $("rulesTag").textContent = rulesText(s); $("rulesTag").className = "tag" + (s.rules === "special" ? " t2" : "");
+  const show = st.phase === "WAITING" || st.phase === "PLACING" || st.phase === "OVER";
+  $("setCard").classList.toggle("hidden", !show);
+  if (!show) return;
+  const owner = st.owner === st.you && amPlayer();
+  const sig = JSON.stringify([s, owner, st.phase]);
+  if ($("setCard").dataset.sig === sig) return;          // 沒變就不重畫（避免按鈕閃動）
+  $("setCard").dataset.sig = sig;
+  $("setWho").textContent = owner ? "（你是房主，開戰前都可以修改）" : `（由房主 ${st.owner} 決定）`;
+  const set = o => cmd("SETTINGS", o).then(err);
+  const seg = (el, opts, cur, key) => {
+    el.innerHTML = "";
+    for (const [v, label] of opts) {
+      const b = document.createElement("button"); b.textContent = label; b.className = cur === v ? "on" : "";
+      b.disabled = !owner; b.onclick = () => { if (cur !== v) set({[key]: v}); }; el.append(b);
+    }
+  };
+  seg($("segRules"), [["normal", "一般模式"], ["special", "特殊模式"]], s.rules, "rules");
+  $("specialRows").classList.toggle("hidden", s.rules !== "special");
+  seg($("segChain"), [[false, "輪流攻擊"], [true, "命中連續攻擊"]], s.chain, "chain");
+  const step = (el, k) => {
+    const n = s.items[k]; el.innerHTML = "";
+    const minus = document.createElement("button"); minus.textContent = "−"; minus.disabled = !owner || n <= 0; minus.onclick = () => set({[k]: n - 1});
+    const val = document.createElement("b"); val.textContent = n;
+    const plus = document.createElement("button"); plus.textContent = "＋"; plus.disabled = !owner || n >= 3; plus.onclick = () => set({[k]: n + 1});
+    if (owner) el.append(minus, val, plus); else el.append(val);
+  };
+  step($("stRadar"), "radar"); step($("stCross"), "cross");
+  $("setHelp").textContent = s.rules === "normal"
+    ? "一般模式：沒有道具，命中可以繼續開火，沒中就換下一位。"
+    : (s.chain ? "命中可以繼續開火，沒中才換人。" : "每人每回合只能攻擊一次，不論有沒有命中都換人。")
+      + "雷達：回報一格周圍 3×3 內還有幾格船（用掉回合）。十字砲彈：中心加上下左右 5 格齊發。";
 }
 
 function renderWaiting() {
@@ -589,13 +651,15 @@ function renderTools(isTarget, myTurn, b) {
     x.className = tool === id ? "on" : ""; x.disabled = !myTurn || (n != null && n <= 0);
     x.onclick = () => { tool = (tool === id && id !== "fire") ? "fire" : id; renderBattle(); }; return x;
   };
-  t.append(mk("fire", "單發砲擊"), mk("radar", "雷達掃描", items.radar), mk("cross", "十字砲彈", items.cross));
+  const special = st.settings && st.settings.rules === "special";
+  if (special) t.append(mk("fire", "單發砲擊"), mk("radar", "雷達掃描", items.radar), mk("cross", "十字砲彈", items.cross));
   const go = document.createElement("button"); go.className = "primary";
   go.textContent = sel ? `${tool === "radar" ? "掃描" : "開火"} ${coord(sel.x, sel.y)}` : "先點一格";
   go.disabled = !myTurn || !sel; go.onclick = doAttack; t.append(go);
   if (!isTarget) h.textContent = `這不是你的目標，要攻擊請點上方 ${st.my_target || ""} 的縮圖`;
   else if (!myTurn) h.textContent = "還沒輪到你。點一格先瞄準，輪到你時再開火。";
-  else h.textContent = {fire: "點一格選取目標，再按「開火」（或再點一次同一格）。", radar: "雷達：回報該格周圍 3×3 範圍內還有幾格船，用掉這回合，每局 1 次。", cross: "十字砲彈：中心加上下左右共 5 格，每局 1 次；命中可繼續開火。"}[tool];
+  else h.textContent = {fire: "點一格選取目標，再按「開火」（或再點一次同一格）。", radar: "雷達：回報該格周圍 3×3 範圍內還有幾格船，用掉這回合。", cross: "十字砲彈：中心加上下左右共 5 格同時開火。"}[tool]
+    + (st.settings && st.settings.rules === "special" && !st.settings.chain ? "（輪流攻擊：每回合只打一次）" : "");
 }
 function doAttack() {
   if (!sel) return;
@@ -733,6 +797,7 @@ function onEvent(m) {
     case "CHAT": logLine(`${nm(m.from)}${m.role === "spectator" ? " <span class='muted'>(觀戰)</span>" : ""}：${esc(m.text)}`); break;
     case "EMOTE": floatEmote(m); break;
     case "DRAW": logLine(esc(m.msg), "good"); break;
+    case "SETTINGS": logLine(esc(m.msg), "warn"); break;
     case "MATCHED": logLine("人到齊了，開始佈陣", "good"); break;
     case "ELIMINATED": case "TIMEOUT": case "OFFLINE": logLine(esc(m.msg), "bad"); break;
     case "GAME_OVER": logLine(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, "good"); break;

@@ -804,7 +804,7 @@ class App:
 
         key = (st["phase"], me.get("ready"), me.get("alive"), tuple(st.get("rematch", [])),
                len(self.place) == len(FLEET), st.get("owner"), self.dir, self.cover, self.tool,
-               tuple(sorted(me.get("items", {}).items())),
+               tuple(sorted(me.get("items", {}).items())), repr(st.get("settings")),
                tuple((b["name"], b["online"], b["alive"], b["left"]) for b in st["boards"]))
         if key == self.ui_key:
             return
@@ -835,7 +835,29 @@ class App:
             r0.pack(fill="x", pady=2)
             btn(r0, "◐ 顯示我的船" if self.cover else "◑ 遮住我的船（防偷看）", self.toggle_cover,
                 WARN if self.cover else CARD, "#04110e" if self.cover else TEXT)
-        if is_player and ph == "BATTLE" and me.get("alive"):
+        sett = st.get("settings") or {"rules": "normal", "chain": True, "items": {"radar": 0, "cross": 0}}
+        if ph in ("WAITING", "PLACING", "OVER"):
+            # 遊戲設定：房主可改（開戰前），其他人只看得到
+            rs = tk.Frame(self.ctrl, bg=BG)
+            rs.pack(fill="x", pady=2)
+            if is_player and st["owner"] == st["you"]:
+                sp = sett["rules"] == "special"
+                btn(rs, "模式：特殊" if sp else "模式：一般",
+                    lambda: self.send({"cmd": "SETTINGS", "rules": "normal" if sp else "special"}),
+                    WARN if sp else CARD, "#04110e" if sp else TEXT)
+                if sp:
+                    btn(rs, "攻擊：命中連續" if sett["chain"] else "攻擊：輪流",
+                        lambda: self.send({"cmd": "SETTINGS", "chain": not sett["chain"]}))
+                    rs2 = tk.Frame(self.ctrl, bg=BG)
+                    rs2.pack(fill="x", pady=2)
+                    for k, lab in (("radar", "雷達"), ("cross", "十字")):
+                        n = sett["items"][k]
+                        btn(rs2, f"{lab} ×{n}（點擊 +1）", lambda k=k, n=n: self.send({"cmd": "SETTINGS", k: (n + 1) % 4}))
+            else:
+                txt = ("一般模式" if sett["rules"] == "normal" else
+                       f"特殊模式｜{'命中連續' if sett['chain'] else '輪流攻擊'}｜雷達 {sett['items']['radar']}、十字 {sett['items']['cross']}")
+                tk.Label(rs, text=txt, font=self.f["s"], fg=MUTED, bg=BG, anchor="w").pack(fill="x")
+        if is_player and ph == "BATTLE" and me.get("alive") and sett["rules"] == "special":
             ri = tk.Frame(self.ctrl, bg=BG)
             ri.pack(fill="x", pady=2)
             items = me.get("items", {})
@@ -1563,6 +1585,8 @@ class App:
         elif ev == "RADAR":
             self.log("me", "◎ " + m["msg"])
             self.show_toast("雷達結果", m["msg"], ACCENT)
+        elif ev == "SETTINGS":
+            self.log("sys", m["msg"])
         elif ev == "ITEM":
             self.log("sys", m["msg"])
         elif ev == "ELIMINATED":

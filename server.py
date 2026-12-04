@@ -22,7 +22,7 @@ import threading
 import time
 
 import db as dbmod
-from protocol import (BOT_PREFIX, COLORS, DEAD_AFTER, DEFAULT_PORT, DISCOVER_MAGIC, DISCOVERY_PORT, EMOTES, ERRORS, FLEET,
+from protocol import (ITEM_MAX, BOT_PREFIX, COLORS, DEAD_AFTER, DEFAULT_PORT, DISCOVER_MAGIC, DISCOVERY_PORT, EMOTES, ERRORS, FLEET,
                       HERE_MAGIC, MAX_PLAYERS, MIN_PLAYERS, SIZE, LineReader, coord, random_name, send_msg,
                       validate_fleet)
 
@@ -48,7 +48,7 @@ class Player:
         self.alive = True
         self.left = False        # 對局中離開／斷線逾時（座位保留顯示，但不再參與）
         self.out_reason = ""
-        self.items = {"radar": 1, "cross": 1}     # 每局每種道具各一次
+        self.items = {"radar": 0, "cross": 0}     # 開戰時依房間設定發放（只有特殊模式有道具）
         self.radars = []         # 雷達結果（只有自己看得到）[{target,x,y,count}]
         self.team = None         # 2v2 的隊伍（0 或 1）
         self.shots = 0
@@ -77,6 +77,9 @@ class Room:
         self.code = code
         self.capacity = capacity
         self.mode = mode             # "ffa"（2～4 人混戰）或 "2v2"（4 人分兩隊）
+        self.rules = "normal"        # "normal" 一般模式（無道具、命中可連續攻擊）／"special" 特殊模式
+        self.chain = True            # 特殊模式可選：True 命中可連續攻擊；False 每人每回合只打一次（輪流攻擊）
+        self.item_counts = {"radar": 1, "cross": 1}     # 特殊模式每人每局的道具數量（房主在開始前決定）
         self.winners = []
         self.owner = owner
         self.players = []
@@ -91,6 +94,10 @@ class Room:
         self.rematch = set()
         self.timeouts = {}
         self.cycle = []           # 開局抽籤的攻擊順序（暱稱），每人只能打下一位
+
+    def settings(self):
+        return {"rules": self.rules, "chain": self.chain if self.rules == "special" else True,
+                "items": dict(self.item_counts) if self.rules == "special" else {"radar": 0, "cross": 0}}
 
     def min_players(self):
         return 4 if self.mode == "2v2" else MIN_PLAYERS
@@ -152,7 +159,7 @@ class Server:
 
     # ------------------------------------------------------------ 給每個人的畫面資料
     def room_summary(self):
-        return [{"code": r.code, "owner": r.owner, "capacity": r.capacity, "phase": r.phase, "mode": r.mode,
+        return [{"code": r.code, "owner": r.owner, "capacity": r.capacity, "phase": r.phase, "mode": r.mode, "rules": r.rules,
                  "players": [p.name for p in r.active()], "spectators": len(r.spectators)}
                 for r in self.rooms.values()]
 
@@ -177,7 +184,7 @@ class Server:
                 b["reveal"] = [{"id": sid, "name": FLEET[sid][0], "cells": s["cells"]} for sid, s in p.ships.items()]
             boards.append(b)
         st = {"event": "STATE", "code": r.code, "phase": r.phase, "you": v.name, "role": v.role,
-              "owner": r.owner, "capacity": r.capacity, "mode": r.mode, "boards": boards,
+              "owner": r.owner, "capacity": r.capacity, "mode": r.mode, "settings": r.settings(), "boards": boards,
               "spectators": [s.name for s in r.spectators], "rematch": [q.name for q in r.rematch]}
         if v.role == "player":
             st["me"] = {"ready": v.ready, "alive": v.alive, "items": dict(v.items), "radars": list(v.radars),
@@ -277,12 +284,23 @@ class Server:
         r.turn_no += 1
         r.deadline = time.time() + self.turn_secs
         r.timeouts = {q.name: 0 for q in r.players}
+        items = r.settings()["items"]
+        for q in r.players:
+            q.items = dict(items)            # 依房主設定發道具（一般模式全部是 0）
+            q.radars = []
         first = r.players[r.turn].name
         ring = " → ".join(r.cycle + [r.cycle[0]])
-        log.info("[GAME] 房間 %s 開戰（%d 人），抽籤順序 %s", r.code, len(r.players), ring)
+        log.info("[GAME] 房間 %s 開戰（%d 人），抽籤順序 %s，%s", r.code, len(r.players), ring, self.rules_text(r))
         self.room_event(r, {"event": "DRAW", "cycle": r.cycle, "msg": f"抽籤結果：{ring}"})
         self.room_event(r, {"event": "BATTLE_START", "first": first,
                             "msg": f"全員佈陣完成，開戰！由 {first} 先攻"})
+
+    def rules_text(self, r):
+        st = r.settings()
+        if st["rules"] == "normal":
+            return "一般模式（無道具，命中可連續攻擊）"
+        return (f"特殊模式（{'命中可連續攻擊' if st['chain'] else '輪流攻擊'}，"
+                f"雷達 {st['items']['radar']} 次、十字砲彈 {st['items']['cross']} 次）")
 
     def by_name(self, r, name):
         return next((q for q in r.players if q.name == name), None)
@@ -547,6 +565,8 @@ class Server:
         if not MIN_PLAYERS <= cap <= MAX_PLAYERS:
             return self.err("E_CAPACITY")
         r = self.new_room(cap, p.name, mode)
+        if req.get("rules") == "special":
+            r.rules = "special"
         self.add_player(p, r)
         label = "2v2 組隊房間" if mode == "2v2" else f"{cap} 人房間"
         return {"ok": True, "code": r.code, "mode": mode, "msg": f"已建立{label} {r.code}"}
@@ -597,6 +617,39 @@ class Server:
         self.push_room(r)
         self.push_lobby()
         return {"ok": True}
+
+    def cmd_settings(self, p, req):
+        """房主在開始前設定規則：一般／特殊模式、輪流或命中連續攻擊、每人道具數量"""
+        r = p.room
+        if not r or p.role != "player":
+            return self.err("E_NOT_IN_ROOM")
+        if r.owner != p.name:
+            return self.err("E_OWNER", "只有房主可以修改設定")
+        if r.phase not in ("WAITING", "PLACING", "OVER"):            # 佈陣時還能改；開戰（BATTLE）後鎖定
+            return self.err("E_PHASE", "開戰後就不能修改設定")
+        new = dict(rules=r.rules, chain=r.chain, items=dict(r.item_counts))
+        if "rules" in req:
+            if req["rules"] not in ("normal", "special"):
+                return self.err("E_SETTINGS", "模式只能是 normal 或 special")
+            new["rules"] = req["rules"]
+        if "chain" in req:
+            new["chain"] = bool(req["chain"])
+        for k in ("radar", "cross"):
+            if k in req:
+                try:
+                    n = int(req[k])
+                except (TypeError, ValueError):
+                    return self.err("E_SETTINGS", "道具數量要是整數")
+                if not 0 <= n <= ITEM_MAX:
+                    return self.err("E_SETTINGS", f"道具數量要在 0～{ITEM_MAX} 之間")
+                new["items"][k] = n
+        r.rules, r.chain, r.item_counts = new["rules"], new["chain"], new["items"]
+        txt = self.rules_text(r)
+        log.info("[SET ] 房間 %s 設定為 %s", r.code, txt)
+        self.room_event(r, {"event": "SETTINGS", "settings": r.settings(), "msg": f"房主設定：{txt}"})
+        self.push_room(r)
+        self.push_lobby()
+        return {"ok": True, "settings": r.settings()}
 
     def cmd_leave(self, p, req):
         if not p.room and p not in self.match_queue:
@@ -682,7 +735,7 @@ class Server:
             self.eliminate(r, target, f"被 {p.name} 擊沉全部艦隊")
         again = False
         if r.phase == "BATTLE":
-            if best == "miss":
+            if best == "miss" or not r.settings()["chain"]:      # 輪流攻擊：不管有沒有中都換人
                 self.next_turn(r)
             else:
                 again = True
@@ -710,8 +763,10 @@ class Server:
         if isinstance(ctx, dict):
             return ctx
         r, target, x, y = ctx
+        if r.rules != "special":
+            return self.err("E_ITEM", "一般模式沒有道具")
         if p.items.get("radar", 0) <= 0:
-            return self.err("E_ITEM", "雷達已經用過了（每局 1 次）")
+            return self.err("E_ITEM", "雷達已經用完了")
         count = sum(1 for sid, s in target.ships.items() for c in s["cells"]
                     if abs(c[0] - x) <= 1 and abs(c[1] - y) <= 1 and c not in target.incoming)
         p.items["radar"] -= 1
@@ -728,13 +783,15 @@ class Server:
         return {"ok": True, "count": count, "at": coord(x, y), "target": target.name}
 
     def cmd_cross(self, p, req):
-        """十字砲彈：中心加上下左右共 5 格同時開火，每局 1 次；命中任一格可繼續開火"""
+        """十字砲彈：中心加上下左右共 5 格同時開火；命中任一格可繼續開火（輪流攻擊設定下則換人）"""
         ctx = self.attack_ctx(p, req)
         if isinstance(ctx, dict):
             return ctx
         r, target, x, y = ctx
+        if r.rules != "special":
+            return self.err("E_ITEM", "一般模式沒有道具")
         if p.items.get("cross", 0) <= 0:
-            return self.err("E_ITEM", "十字砲彈已經用過了（每局 1 次）")
+            return self.err("E_ITEM", "十字砲彈已經用完了")
         cells = [(cx, cy) for cx, cy in ((x, y), (x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1))
                  if 0 <= cx < SIZE and 0 <= cy < SIZE and (cx, cy) not in target.incoming]
         if not cells:

@@ -26,8 +26,9 @@
 | 資料保存（SQLite） | 帳號、每局戰績存在 `battleship.db`。Server 重新啟動後資料還在。機器人不入榜。 |
 | 身分驗證 | 第一次用某個暱稱就會註冊，Server 發一個 token；資料庫只存 token 的 SHA-256 雜湊值。之後別台裝置想用同一個暱稱，沒有 token 就會被擋（E_NAME_TAKEN）。桌面版記在 `~/.battleship_session.json`，網頁版記在瀏覽器。 |
 | 排行榜 | 大廳右側（網頁版）顯示勝場、場數、勝率、命中率；也可用 `LEADERBOARD` 指令或 `GET /api/leaderboard` 取得。 |
-| 雷達掃描 | 每局 1 次。選一格，Server 回報那格周圍 3×3 範圍內「還沒被打到的船格」數量，結果只有自己看得到；用掉這個回合。 |
-| 十字砲彈 | 每局 1 次。中心加上下左右共 5 格同時開火，命中任一格就能繼續開火。 |
+| 一般／特殊模式 | 房主在開戰前（等待或佈陣時）設定，所有人都看得到；開戰後鎖定。**一般模式**：沒有道具，命中可以繼續開火。**特殊模式**：有道具，並可選「輪流攻擊」（每回合只打一次，不論有沒有中都換人）或「命中連續攻擊」，雷達與十字砲彈的數量各可設 0～3 個。 |
+| 雷達掃描（特殊模式） | 選一格，Server 回報那格周圍 3×3 範圍內「還沒被打到的船格」數量，結果只有自己看得到；用掉這個回合。 |
+| 十字砲彈（特殊模式） | 中心加上下左右共 5 格同時開火。 |
 | 2v2 組隊 | 建房時選 2v2，固定 4 人（人不夠可加機器人）。開局隨機分兩隊，抽籤圈兩隊交錯，隊友不會互打；一隊全滅另一隊獲勝，兩人都記勝場。 |
 | 分享與 QR Code | 網頁右上角「分享」：產生遊戲網址和 QR Code，可一鍵複製。房間裡的「邀請（QR）」產生帶房號的網址（`?room=1234`），對方掃描、輸入暱稱後會自動進入房間；房間已開打就改為觀戰。主機自己用 `localhost` 開網頁時，分享出去的網址會自動換成區網 IP。QR Code 由 `web/qr.js` 在瀏覽器裡產生，不需要連外網。 |
 | 雲端部署 | 附 `Dockerfile`（見下方）。 |
@@ -39,8 +40,10 @@
 {"cmd": "RADAR", "target": "乙", "x": 4, "y": 5}        雷達掃描 → {"ok": true, "count": 2}，另推送 RADAR 事件給自己
 {"cmd": "CROSS", "target": "乙", "x": 4, "y": 5}        十字砲彈 → 5 個 SHOT 事件
 {"cmd": "LEADERBOARD"}                                  排行榜與自己的戰績
+{"cmd": "SETTINGS", "rules": "special", "chain": false, "radar": 2, "cross": 1}
+                                                        房主設定模式（開戰前），任一欄位都可省略
 ```
-新增錯誤碼：`E_ITEM`（道具已用完）。STATE 新增 `mode`、每塊棋盤的 `team`、`me.items`、`me.radars`、結束時的 `winners`。
+新增錯誤碼：`E_ITEM`（一般模式沒有道具，或道具已用完）、`E_SETTINGS`（設定值不合法）。STATE 新增 `mode`、`settings`、每塊棋盤的 `team`、`me.items`、`me.radars`、結束時的 `winners`。
 
 ### 網頁版怎麼運作
 
@@ -51,6 +54,7 @@
 ```
 python tests/test_final.py      帳號、雷達、十字、排行榜
 python tests/test_2v2.py        2v2 分隊、勝負、Server 重啟後資料還在
+python tests/test_rules.py      一般／特殊模式、輪流攻擊、房主設定道具數量
 python tests/browser_test.py    用 Chrome 實際操作兩個網頁玩家打完一局（需要 playwright）
 python tests/share_test.py      分享網址、QR Code 掃描、邀請連結自動進房
 ```
