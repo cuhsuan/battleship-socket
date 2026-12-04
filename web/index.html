@@ -311,7 +311,7 @@ body.drawer-open main{padding-bottom:36vh}
         <div class="setrow"><span class="lbl" data-en="Mode">模式</span><div class="seg" id="segRules"></div></div>
         <div id="specialRows">
           <div class="setrow"><span class="lbl" data-en="Turns">攻擊方式</span><div class="seg" id="segChain"></div></div>
-          <div class="setrow"><span class="lbl" data-en="Radar">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted" data-en="per player, per game">每人每局次數</span></div>
+          <div class="setrow"><span class="lbl" data-en="Radar">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted" data-en="per player, per game (∞ = unlimited)">每人每局次數（∞＝無限制）</span></div>
           <div class="setrow"><span class="lbl" data-en="Cross shot">十字砲彈</span><div class="stepper" id="stCross"></div><span class="muted" data-en="per player, per game">每人每局次數</span></div>
         </div>
         <div class="help" id="setHelp"></div>
@@ -723,10 +723,12 @@ function renderRoom() {
   fitBoard();
 }
 
+const ITEM_STEPS = [0, 1, 2, 3, -1];          // 道具數量可選 0、1、2、3、無限制（-1）
+const num = n => n < 0 ? "∞" : String(n);
 function rulesText(s) {
   if (!s || s.rules === "normal") return L("一般模式", "Normal mode");
-  return L(`特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${s.items.radar}／十字 ${s.items.cross}`,
-           `Special · ${s.chain ? "hit = fire again" : "one shot per turn"} · radar ${s.items.radar} / cross ${s.items.cross}`);
+  return L(`特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${num(s.items.radar)}／十字 ${num(s.items.cross)}`,
+           `Special · ${s.chain ? "hit = fire again" : "one shot per turn"} · radar ${num(s.items.radar)} / cross ${num(s.items.cross)}`);
 }
 let setOpen = false;
 function renderSettings() {
@@ -758,10 +760,10 @@ function renderSettings() {
   $("specialRows").classList.toggle("hidden", s.rules !== "special");
   seg($("segChain"), [[false, L("輪流攻擊", "One shot per turn")], [true, L("命中連續攻擊", "Hit = fire again")]], s.chain, "chain");
   const step = (el, k) => {
-    const n = s.items[k]; el.innerHTML = "";
-    const minus = document.createElement("button"); minus.textContent = "−"; minus.disabled = !owner || n <= 0; minus.onclick = () => set({[k]: n - 1});
-    const val = document.createElement("b"); val.textContent = n;
-    const plus = document.createElement("button"); plus.textContent = "＋"; plus.disabled = !owner || n >= 3; plus.onclick = () => set({[k]: n + 1});
+    const n = s.items[k], i = ITEM_STEPS.indexOf(n); el.innerHTML = "";
+    const minus = document.createElement("button"); minus.textContent = "−"; minus.disabled = !owner || i <= 0; minus.onclick = () => set({[k]: ITEM_STEPS[i - 1]});
+    const val = document.createElement("b"); val.textContent = num(n); val.title = n < 0 ? L("無限制", "unlimited") : "";
+    const plus = document.createElement("button"); plus.textContent = "＋"; plus.disabled = !owner || i >= ITEM_STEPS.length - 1; plus.onclick = () => set({[k]: ITEM_STEPS[i + 1]});
     if (owner) el.append(minus, val, plus); else el.append(val);
   };
   step($("stRadar"), "radar"); step($("stCross"), "cross");
@@ -883,8 +885,8 @@ function renderTools(isTarget, myTurn, b) {
   }
   const items = st.me.items || {};
   const mk = (id, label, n) => {
-    const x = document.createElement("button"); x.textContent = label + (n != null ? L(`（剩 ${n}）`, ` (${n} left)`) : "");
-    x.className = tool === id ? "on" : ""; x.disabled = !myTurn || (n != null && n <= 0);
+    const x = document.createElement("button"); x.textContent = label + (n == null ? "" : n < 0 ? L("（無限）", " (∞)") : L(`（剩 ${n}）`, ` (${n} left)`));
+    x.className = tool === id ? "on" : ""; x.disabled = !myTurn || n === 0;
     x.onclick = () => { tool = (tool === id && id !== "fire") ? "fire" : id; renderBattle(); }; return x;
   };
   const special = st.settings && st.settings.rules === "special";

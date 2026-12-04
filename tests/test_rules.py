@@ -93,4 +93,28 @@ check(m4.name == m2.name and m4.cmd("RADAR", x=2, y=2)["ok"], "雷達第 2 次")
 m5, _ = mover(cs); x, y = empty_cell(_); m5.cmd("FIRE", x=x, y=y)
 m6, _ = mover(cs)
 check(m6.cmd("RADAR", x=7, y=7)["code"] == "E_ITEM", "雷達第 3 次 → 已用完")
+
+# ---- 道具無限制（-1）
+cs2 = [Client("127.0.0.1", web, n) for n in ["無甲", "無乙"]]
+r = cs2[0].cmd("CREATE", capacity=2); code = r["code"]
+cs2[1].cmd("JOIN", code=code)
+check(cs2[0].cmd("SETTINGS", cross=-2)["code"] == "E_SETTINGS", "-2 不是合法數量 → E_SETTINGS")
+res = cs2[0].cmd("SETTINGS", rules="special", chain=False, radar=-1, cross=-1)
+check(res["ok"] and res["settings"]["items"] == {"radar": -1, "cross": -1}, "設定雷達、十字都無限制")
+cs2[0].wait(lambda s: s["phase"] == "PLACING")
+for c in cs2: c.cmd("PLACE", ships=random_fleet())
+cs2[0].wait(lambda s: s["phase"] == "BATTLE")
+used = 0
+for _ in range(10):
+    m, o = mover(cs2)
+    with srv.lock:
+        p = srv.players[o.name]
+        x, y = next((x, y) for y in range(10) for x in range(10) if (x, y) not in p.incoming)
+    r = m.cmd("RADAR" if used % 2 == 0 else "CROSS", x=x, y=y)
+    if not r["ok"]:
+        break
+    used += 1
+for c in cs2: c.drain()
+check(used == 10, f"無限制道具連用 10 次都成功（{used}）")
+check(cs2[0].state["me"]["items"] == {"radar": -1, "cross": -1}, "用過之後仍是無限制")
 print("FAILS", fails)

@@ -1093,9 +1093,9 @@ class App:
             for tid, label in (("fire", L("單發", "Single")), ("radar", L("雷達掃描", "Radar")), ("cross", L("十字砲彈", "Cross shot"))):
                 n = items.get(tid)
                 on = self.tool == tid
-                b = btn(ri, label + (f"（{n}）" if n is not None else ""), lambda t=tid: self.set_tool(t),
+                b = btn(ri, label + ("" if n is None else "（∞）" if n < 0 else f"（{n}）"), lambda t=tid: self.set_tool(t),
                         ACCENT if on else CARD, ON_ACCENT if on else TEXT)
-                if n is not None and n <= 0:
+                if n == 0:
                     b.set_enabled(False)
         if is_player and ph == "WAITING" and st["owner"] == st["you"] and len(active) < st["capacity"]:
             rb = tk.Frame(self.ctrl, bg=BG)
@@ -1145,16 +1145,18 @@ class App:
                     b.config(cursor="")
 
         def stepper(parent, k):
+            steps = [0, 1, 2, 3, -1]                      # -1 = 無限制
             n = sett["items"][k]
+            i = steps.index(n) if n in steps else 1
             if owner:
-                b1 = FlatButton(parent, "−", lambda: set_(**{k: n - 1}), color=CARD, fg=TEXT, font=self.f["bb"], padx=8, pady=1)
+                b1 = FlatButton(parent, "−", lambda: set_(**{k: steps[max(0, i - 1)]}), color=CARD, fg=TEXT, font=self.f["bb"], padx=8, pady=1)
                 b1.pack(side="left")
-                b1.set_enabled(n > 0)
-            tk.Label(parent, text=str(n), font=self.f["mb"], fg=TEXT, bg=PANEL, width=3).pack(side="left")
+                b1.set_enabled(i > 0)
+            tk.Label(parent, text="∞" if n < 0 else str(n), font=self.f["mb"], fg=TEXT, bg=PANEL, width=3).pack(side="left")
             if owner:
-                b2 = FlatButton(parent, "＋", lambda: set_(**{k: n + 1}), color=CARD, fg=TEXT, font=self.f["bb"], padx=8, pady=1)
+                b2 = FlatButton(parent, "＋", lambda: set_(**{k: steps[min(len(steps) - 1, i + 1)]}), color=CARD, fg=TEXT, font=self.f["bb"], padx=8, pady=1)
                 b2.pack(side="left")
-                b2.set_enabled(n < 3)
+                b2.set_enabled(i < len(steps) - 1)
         seg(row(L("模式", "Mode")), [("normal", L("一般模式", "Normal")), ("special", L("特殊模式", "Special"))], sett["rules"], "rules")
         if sett["rules"] == "special":
             seg(row(L("攻擊方式", "Turns")), [(False, L("輪流攻擊", "One shot")), (True, L("命中連續", "Hit = again"))], sett["chain"], "chain")

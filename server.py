@@ -22,7 +22,7 @@ import threading
 import time
 
 import db as dbmod
-from protocol import (ITEM_MAX, BOT_PREFIX, COLORS, DEAD_AFTER, DEFAULT_PORT, DISCOVER_MAGIC, DISCOVERY_PORT, EMOTES, ERRORS, FLEET,
+from protocol import (ITEM_MAX, UNLIMITED, BOT_PREFIX, COLORS, DEAD_AFTER, DEFAULT_PORT, DISCOVER_MAGIC, DISCOVERY_PORT, EMOTES, ERRORS, FLEET,
                       HERE_MAGIC, MAX_PLAYERS, MIN_PLAYERS, SIZE, LineReader, coord, random_name, send_msg,
                       validate_fleet)
 
@@ -297,11 +297,12 @@ class Server:
                             "msg": f"全員佈陣完成，開戰！由 {first} 先攻"})
 
     def rules_text(self, r):
+        cnt = lambda n: "無限制" if n == UNLIMITED else f"{n} 次"
         st = r.settings()
         if st["rules"] == "normal":
             return "一般模式（無道具，命中可連續攻擊）"
         return (f"特殊模式（{'命中可連續攻擊' if st['chain'] else '輪流攻擊'}，"
-                f"雷達 {st['items']['radar']} 次、十字砲彈 {st['items']['cross']} 次）")
+                f"雷達 {cnt(st['items']['radar'])}、十字砲彈 {cnt(st['items']['cross'])}）")
 
     def by_name(self, r, name):
         return next((q for q in r.players if q.name == name), None)
@@ -641,8 +642,8 @@ class Server:
                     n = int(req[k])
                 except (TypeError, ValueError):
                     return self.err("E_SETTINGS", "道具數量要是整數")
-                if not 0 <= n <= ITEM_MAX:
-                    return self.err("E_SETTINGS", f"道具數量要在 0～{ITEM_MAX} 之間")
+                if not (n == UNLIMITED or 0 <= n <= ITEM_MAX):
+                    return self.err("E_SETTINGS", f"道具數量要在 0～{ITEM_MAX} 之間，或 -1（無限制）")
                 new["items"][k] = n
         r.rules, r.chain, r.item_counts = new["rules"], new["chain"], new["items"]
         txt = self.rules_text(r)
@@ -766,11 +767,12 @@ class Server:
         r, target, x, y = ctx
         if r.rules != "special":
             return self.err("E_ITEM", "一般模式沒有道具")
-        if p.items.get("radar", 0) <= 0:
+        if p.items.get("radar", 0) == 0:
             return self.err("E_ITEM", "雷達已經用完了")
         count = sum(1 for sid, s in target.ships.items() for c in s["cells"]
                     if abs(c[0] - x) <= 1 and abs(c[1] - y) <= 1 and c not in target.incoming)
-        p.items["radar"] -= 1
+        if p.items["radar"] > 0:                 # 無限制（-1）就不扣
+            p.items["radar"] -= 1
         info = {"target": target.name, "x": x, "y": y, "count": count}
         p.radars.append(info)
         log.info("[ITEM] %s 對 %s 的 %s 使用雷達：範圍內有 %d 格船", p.name, target.name, coord(x, y), count)
@@ -791,13 +793,14 @@ class Server:
         r, target, x, y = ctx
         if r.rules != "special":
             return self.err("E_ITEM", "一般模式沒有道具")
-        if p.items.get("cross", 0) <= 0:
+        if p.items.get("cross", 0) == 0:
             return self.err("E_ITEM", "十字砲彈已經用完了")
         cells = [(cx, cy) for cx, cy in ((x, y), (x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1))
                  if 0 <= cx < SIZE and 0 <= cy < SIZE and (cx, cy) not in target.incoming]
         if not cells:
             return self.err("E_REPEAT", "十字範圍內的格子都已經打過了")
-        p.items["cross"] -= 1
+        if p.items["cross"] > 0:
+            p.items["cross"] -= 1
         self.room_event(r, {"event": "ITEM", "by": p.name, "item": "cross", "target": target.name,
                             "at": coord(x, y), "msg": f"{p.name} 對 {target.name} 發射十字砲彈，中心 {coord(x, y)}"})
         best = "miss"
