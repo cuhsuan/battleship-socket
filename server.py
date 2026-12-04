@@ -77,6 +77,7 @@ class Room:
         self.code = code
         self.capacity = capacity
         self.mode = mode             # "ffa"（2～4 人混戰）或 "2v2"（4 人分兩隊）
+        self.kicked = set()          # 被房主踢出的暱稱：不能再加入這個房間
         self.rules = "normal"        # "normal" 一般模式（無道具、命中可連續攻擊）／"special" 特殊模式
         self.chain = True            # 特殊模式可選：True 命中可連續攻擊；False 每人每回合只打一次（輪流攻擊）
         # 特殊模式每人每局的數量（房主在開始前決定；-1 = 無限制）。單發和十字砲彈至少要有一個是無限制
@@ -581,6 +582,8 @@ class Server:
         r = self.rooms.get(code)
         if not r:
             return self.err("E_NO_ROOM", f"找不到房間 {code}")
+        if p.name in r.kicked:
+            return self.err("E_KICKED", f"你已被房主移出房間 {code}，不能再加入")
         if req.get("spectate"):
             self.add_spectator(p, r)
             return {"ok": True, "code": code, "msg": f"開始觀戰房間 {code}"}
@@ -655,6 +658,32 @@ class Server:
         self.push_room(r)
         self.push_lobby()
         return {"ok": True, "settings": r.settings()}
+
+    def cmd_kick(self, p, req):
+        """房主把玩家、機器人或觀戰者移出房間（交戰中不行）；被踢的人不能再加入這個房間"""
+        r = p.room
+        if not r or p.role != "player":
+            return self.err("E_NOT_IN_ROOM")
+        if r.owner != p.name:
+            return self.err("E_OWNER", "只有房主可以踢人")
+        if r.phase == "BATTLE":
+            return self.err("E_PHASE", "交戰中不能踢人，請等這局結束")
+        name = str(req.get("name", "")).strip()
+        if name == p.name:
+            return self.err("E_KICK", "不能把自己踢出去")
+        target = next((q for q in r.active() + r.spectators if q.name == name), None)
+        if target is None:
+            return self.err("E_KICK", f"房間裡沒有「{name}」")
+        r.kicked.add(name)
+        log.info("[KICK] 房主 %s 把 %s 移出房間 %s", p.name, name, r.code)
+        self.remove_from_room(target, "被房主移出房間")
+        target.send({"event": "KICKED", "room": r.code, "by": p.name, "ts": time.strftime("%H:%M:%S"),
+                     "msg": f"你被房主 {p.name} 移出房間 {r.code}"})
+        if target.online:
+            target.send(self.lobby_state(target))
+        else:                                       # 斷線保留中的人被踢：直接釋出暱稱
+            self.players.pop(name, None)
+        return {"ok": True, "msg": f"已將 {name} 移出房間"}
 
     def cmd_leave(self, p, req):
         if not p.room and p not in self.match_queue:

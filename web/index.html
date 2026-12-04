@@ -152,6 +152,11 @@ table.lb tr.me td{background:#0f3340}
 .plist{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .pcard{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
 .pcard.off{opacity:.5}
+.kick{margin-left:auto;padding:.2em .7em;font-size:12px;background:transparent;border-color:#7a2f2f;color:#ffb4aa}
+[data-theme=light] .kick{border-color:#f1b3ab;color:#b42318}
+.thumb .kick{margin-left:4px;padding:0 .45em;font-size:11px;line-height:1.5}
+.speclist{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.speclist .pcard{padding:4px 10px;gap:6px}
 .floatemo{position:fixed;bottom:12%;font-size:42px;pointer-events:none;animation:rise 2.2s ease-out forwards;z-index:30;text-align:center;text-shadow:0 2px 8px #000}
 .floatemo small{display:block;font-size:12px}
 @keyframes rise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-220px);opacity:0}}
@@ -420,7 +425,8 @@ const ERR_EN = {E_BAD_REQUEST: "Malformed message", E_UNKNOWN_CMD: "Unknown comm
   E_REPEAT: "That cell was already fired at", E_CHAT: "Message must be 1–80 characters", E_TARGET: "You can only attack your assigned target",
   E_OWNER: "Only the host can do this", E_NOT_ENOUGH: "Not enough players", E_SPECTATOR: "Spectators can't do that",
   E_CAPACITY: "Capacity must be 2–4", E_COOLDOWN: "Too fast, wait a moment", E_EMOTE: "Unknown emote",
-  E_COLOR: "That color is taken", E_ITEM: "Item not available (normal mode, or used up)", E_SETTINGS: "Invalid settings"};
+  E_COLOR: "That color is taken", E_KICK: "Can't kick that player", E_KICKED: "The host removed you from this room — you can't rejoin",
+E_ITEM: "Item not available (normal mode, or used up)", E_SETTINGS: "Invalid settings"};
 const errText = r => (lang === "en" && r.code && ERR_EN[r.code]) || r.msg || r.code || L("操作失敗", "Failed");
 function applyStatic() {
   document.documentElement.lang = lang === "en" ? "en" : "zh-Hant";
@@ -803,13 +809,34 @@ function renderSettings() {
       + L("雷達：回報一格周圍 3×3 內還有幾格船（用掉回合）。十字砲彈：中心加上下左右 5 格齊發。單發和十字砲彈至少要有一個是無限制。", "Radar: reports how many ship cells remain in a 3×3 area (uses your turn). Cross shot: hits the center plus 4 neighbors at once. Single shot or cross shot must stay unlimited.");
 }
 
+/* 房主踢人：等待名單、觀戰者、佈陣／結束時的縮圖都有「踢出」 */
+function kickBtn(name) {
+  const k = document.createElement("button"); k.className = "kick"; k.textContent = L("踢出", "Kick");
+  k.title = L(`把 ${name} 移出房間（之後不能再加入）`, `Remove ${name} from the room (they can't rejoin)`);
+  k.onclick = ev => {
+    ev.stopPropagation();
+    if (!confirm(L(`確定要把「${name}」移出房間嗎？對方之後不能再加入這個房間。`, `Remove "${name}" from this room? They won't be able to rejoin.`))) return;
+    cmd("KICK", {name}).then(r => { if (r.ok) toast(L(`已將 ${name} 移出房間`, `${name} was removed`), true); else err(r); });
+  };
+  return k;
+}
 function renderWaiting() {
   const st = S, pl = $("plist"); pl.innerHTML = "";
   for (const b of st.boards) {
     const d = div("pcard" + (b.online ? "" : " off"), "");
     d.innerHTML = `<span class="cdot" style="background:${b.color}"></span><b style="color:${b.color}">${esc(b.name)}</b>` +
       `${b.name === st.owner ? ` <span class="tag t2">${L("房主", "host")}</span>` : ""}${b.bot ? ` <span class="tag">${L("機器人", "bot")}</span>` : ""}${b.name === st.you ? ` <span class="tag live">${L("你", "you")}</span>` : ""}`;
+    if (st.owner === st.you && b.name !== st.you) d.append(kickBtn(b.name));
     pl.append(d);
+  }
+  if (st.spectators.length) {                       // 觀戰者也列出來，房主可以踢
+    const sp = div("speclist", ""); sp.append(div("muted", L("觀戰：", "Watching: ")));
+    for (const n of st.spectators) {
+      const c = div("pcard", ""); c.append(div("", n));
+      if (st.owner === st.you) c.append(kickBtn(n));
+      sp.append(c);
+    }
+    pl.append(sp);
   }
   for (let i = st.boards.length; i < st.capacity; i++) { const d = div("pcard off", ""); d.innerHTML = `<span class="muted">${L("等待玩家加入…", "Waiting for a player…")}</span>`; pl.append(d); }
   const need = st.mode === "2v2" ? 4 : 2, owner = st.owner === st.you;
@@ -1057,6 +1084,7 @@ function renderThumbs() {
     const isMe = b.name === st.you;
     t.className = "thumb" + (b.name === viewName ? " view" : "") + (isMe ? " me" : "") + (!b.alive ? " dead" : "");
     t._nm.innerHTML = `<span class="cdot" style="background:${b.color}"></span><span>${esc(b.name)}${isMe ? L("（你）", " (you)") : ""}${teamTxt(b)}</span><span class="muted">${b.alive ? L(b.ships_left + " 艘", b.ships_left + " ships") : L("淘汰", "out")}${!b.online && b.alive ? L(" · 離線", " · offline") : ""}</span>`;
+    if (st.owner === st.you && amPlayer() && !isMe && !b.left && st.phase !== "BATTLE") t._nm.append(kickBtn(b.name));
     const cfg = {who: b.name, color: b.color, inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
     if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover && st.phase === "BATTLE"; }
     if (b.reveal) cfg.reveal = b.reveal;
@@ -1096,6 +1124,12 @@ function onEvent(m) {
         if (m.result !== "miss" && viewName === m.target) { const b = $("bigBoard"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
       }, FLIGHT + 10);
       setTimeout(() => { if (S) render(); }, FLIGHT + 850);
+      break;
+    }
+    case "KICKED": {
+      const t = L(m.msg, `The host ${m.by} removed you from room ${m.room}`);
+      $("log").innerHTML = ""; $("winBox").classList.add("hidden");
+      setTimeout(() => toast(t), 100);
       break;
     }
     case "RADAR": { const t = L(m.msg, `Radar: ${m.count} ship cell(s) remain around ${m.at}`); logLine(esc(t), "good"); toast(t, true); break; }
