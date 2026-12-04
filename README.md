@@ -69,7 +69,7 @@ python tests/desktop_features_test.py  封包監看、Server 日誌、砲彈落�
 1. 按上面的按鈕（或到 render.com → New → Blueprint，選這個 repo）。用 GitHub 帳號登入 Render。
 2. Render 會讀 `render.yaml`：用 `Dockerfile` 建置、免費方案、新加坡機房、健康檢查 `/health`。按 **Apply／Deploy**，等幾分鐘。
 3. 完成後會拿到固定網址，例如 `https://battleship-socket.onrender.com`。任何網路都能用瀏覽器開；桌面啟動器的「③ 手動輸入」也可以直接貼這個網址。
-4. 之後推新的 commit 到 GitHub，Render 會自動重新部署。
+4. 之後推新的 commit 到 GitHub，Render 會自動重新部署。如果 Render 沒有收到 GitHub 的通知（服務頁面的 Events 沒出現新的 Deploy），到服務頁面按 **Manual Deploy → Deploy latest commit**。
 
 免費方案的限制（請如實寫進報告）：
 - **15 分鐘沒人連線會休眠**，下一次開啟要等大約 1 分鐘喚醒。Demo 前先自己開一次。
@@ -103,6 +103,9 @@ docker run -p 8080:8080 -v battleship-data:/data battleship
 - **清除排行榜**：只有主機看得到（大廳排行榜右上角，或啟動器右下角），清掉所有對局紀錄、保留帳號。也可以執行 `python server.py --reset-leaderboard`。從別台電腦、或透過通道連進來的人都不能清除。
 
 ### 不同網路也能玩嗎？
+
+**已經部署好的雲端版：<https://battleship-socket.onrender.com>**（Render 免費方案，新加坡機房）。任何網路都能用瀏覽器打開，不需要有人當主機。
+
 
 可以，但要用**網頁介面**（UDP 自動搜尋和舊版 TCP 9100 只能在同一個區網用）。三種方法：
 
