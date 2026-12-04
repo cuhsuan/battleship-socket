@@ -1002,8 +1002,10 @@ function submitPlace() {
 /* ---- 縮圖 ---- */
 function renderThumbs() {
   const st = S, el = $("thumbs");
-  if (st.phase === "WAITING") { el.innerHTML = ""; return; }
-  if (el.dataset.n !== String(st.boards.length)) { el.innerHTML = ""; el._m = {}; el.dataset.n = st.boards.length; }
+  // 等待中或換了一批玩家（不同房間、有人換掉）：整組縮圖重建，避免沿用上一局的格子
+  const sig = st.phase === "WAITING" ? "" : st.code + "|" + st.boards.map(b => b.name).join("|");
+  if (el.dataset.sig !== sig) { el.innerHTML = ""; el._m = {}; el.dataset.sig = sig; }
+  if (st.phase === "WAITING") return;
   for (const b of st.boards) {
     let t = el._m && el._m[b.name];
     if (!t) {
