@@ -53,7 +53,7 @@ with sync_playwright() as pw:
                 for p in (A, B):
                     if "輪到你" in p.inner_text("#banner"):
                         cells = p.query_selector_all("#bigBoard .cell:not(.done)")
-                        try: random.choice(cells).click(); p.click("#tools button.primary")
+                        try: random.choice(cells).click(timeout=2000); p.click("#tools button.primary", timeout=2000)
                         except Exception: pass
             time.sleep(1.2)
             winner = next((p for p in (A, B) if "勝利" in p.inner_text("#winTitle")), None)
