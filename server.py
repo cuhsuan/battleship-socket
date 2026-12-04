@@ -48,7 +48,7 @@ class Player:
         self.alive = True
         self.left = False        # 對局中離開／斷線逾時（座位保留顯示，但不再參與）
         self.out_reason = ""
-        self.items = {"radar": 0, "cross": 0}     # 開戰時依房間設定發放（只有特殊模式有道具）
+        self.items = {"fire": UNLIMITED, "radar": 0, "cross": 0}     # 開戰時依房間設定發放（一般模式只有無限的單發）
         self.radars = []         # 雷達結果（只有自己看得到）[{target,x,y,count}]
         self.team = None         # 2v2 的隊伍（0 或 1）
         self.shots = 0
@@ -79,7 +79,8 @@ class Room:
         self.mode = mode             # "ffa"（2～4 人混戰）或 "2v2"（4 人分兩隊）
         self.rules = "normal"        # "normal" 一般模式（無道具、命中可連續攻擊）／"special" 特殊模式
         self.chain = True            # 特殊模式可選：True 命中可連續攻擊；False 每人每回合只打一次（輪流攻擊）
-        self.item_counts = {"radar": 1, "cross": 1}     # 特殊模式每人每局的道具數量（房主在開始前決定）
+        # 特殊模式每人每局的數量（房主在開始前決定；-1 = 無限制）。單發和十字砲彈至少要有一個是無限制
+        self.item_counts = {"fire": UNLIMITED, "radar": 1, "cross": 1}
         self.winners = []
         self.owner = owner
         self.players = []
@@ -97,7 +98,7 @@ class Room:
 
     def settings(self):
         return {"rules": self.rules, "chain": self.chain if self.rules == "special" else True,
-                "items": dict(self.item_counts) if self.rules == "special" else {"radar": 0, "cross": 0}}
+                "items": dict(self.item_counts) if self.rules == "special" else {"fire": UNLIMITED, "radar": 0, "cross": 0}}
 
     def min_players(self):
         return 4 if self.mode == "2v2" else MIN_PLAYERS
@@ -302,7 +303,7 @@ class Server:
         if st["rules"] == "normal":
             return "一般模式（無道具，命中可連續攻擊）"
         return (f"特殊模式（{'命中可連續攻擊' if st['chain'] else '輪流攻擊'}，"
-                f"雷達 {cnt(st['items']['radar'])}、十字砲彈 {cnt(st['items']['cross'])}）")
+                f"單發 {cnt(st['items']['fire'])}、雷達 {cnt(st['items']['radar'])}、十字砲彈 {cnt(st['items']['cross'])}）")
 
     def by_name(self, r, name):
         return next((q for q in r.players if q.name == name), None)
@@ -636,7 +637,7 @@ class Server:
             new["rules"] = req["rules"]
         if "chain" in req:
             new["chain"] = bool(req["chain"])
-        for k in ("radar", "cross"):
+        for k in ("fire", "radar", "cross"):
             if k in req:
                 try:
                     n = int(req[k])
@@ -645,6 +646,8 @@ class Server:
                 if not (n == UNLIMITED or 0 <= n <= ITEM_MAX):
                     return self.err("E_SETTINGS", f"道具數量要在 0～{ITEM_MAX} 之間，或 -1（無限制）")
                 new["items"][k] = n
+        if UNLIMITED not in (new["items"]["fire"], new["items"]["cross"]):
+            return self.err("E_SETTINGS", "單發砲擊和十字砲彈至少要有一個是無限制，玩家才不會沒東西可以打")
         r.rules, r.chain, r.item_counts = new["rules"], new["chain"], new["items"]
         txt = self.rules_text(r)
         log.info("[SET ] 房間 %s 設定為 %s", r.code, txt)
@@ -753,8 +756,12 @@ class Server:
         if isinstance(ctx, dict):
             return ctx
         r, target, x, y = ctx
+        if p.items.get("fire", UNLIMITED) == 0:
+            return self.err("E_ITEM", "單發砲擊已經用完了，請改用十字砲彈")
         if (x, y) in target.incoming:
             return self.err("E_REPEAT", f"{target.name} 的 {coord(x, y)} 已經被打過了")
+        if p.items.get("fire", UNLIMITED) > 0:
+            p.items["fire"] -= 1
         result, _ = self.resolve_shot(r, p, target, x, y)
         again = self.after_attack(r, p, target, result)
         return {"ok": True, "result": result, "at": coord(x, y), "target": target.name, "again": again}

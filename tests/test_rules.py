@@ -48,7 +48,7 @@ def empty_cell(c_target):
 # ---- 一般模式（預設）
 cs = setup(["一般甲", "一般乙"])
 st = cs[0].state
-check(st["settings"] == {"rules": "normal", "chain": True, "items": {"radar": 0, "cross": 0}}, f"預設一般模式 {st['settings']}")
+check(st["settings"] == {"rules": "normal", "chain": True, "items": {"fire": -1, "radar": 0, "cross": 0}}, f"預設一般模式 {st['settings']}")
 m, o = mover(cs)
 check(m.cmd("RADAR", x=0, y=0)["code"] == "E_ITEM", "一般模式用雷達 → E_ITEM")
 check(m.cmd("CROSS", x=0, y=0)["code"] == "E_ITEM", "一般模式用十字 → E_ITEM")
@@ -67,7 +67,7 @@ check(cs[1].cmd("SETTINGS", rules="special")["code"] == "E_OWNER", "非房主不
 check(cs[0].cmd("SETTINGS", radar=9)["code"] == "E_SETTINGS", "道具數量超過上限 → E_SETTINGS")
 check(cs[0].cmd("SETTINGS", rules="weird")["code"] == "E_SETTINGS", "不存在的模式 → E_SETTINGS")
 res = cs[0].cmd("SETTINGS", rules="special", chain=False, radar=2, cross=0)
-check(res["ok"] and res["settings"] == {"rules": "special", "chain": False, "items": {"radar": 2, "cross": 0}}, "設定特殊模式、輪流攻擊、雷達 2、十字 0")
+check(res["ok"] and res["settings"] == {"rules": "special", "chain": False, "items": {"fire": -1, "radar": 2, "cross": 0}}, "設定特殊模式、輪流攻擊、雷達 2、十字 0")
 cs[1].drain()
 check(cs[1].state["settings"]["items"]["radar"] == 2, "其他玩家看得到房主的設定")
 check(any(e.get("event") == "SETTINGS" for e in cs[1].events), "設定變更有廣播給房間")
@@ -76,7 +76,7 @@ from protocol import random_fleet
 for c in cs: c.cmd("PLACE", ships=random_fleet())
 cs[0].wait(lambda s: s["phase"] == "BATTLE")
 for c in cs: c.drain()
-check(cs[0].state["me"]["items"] == {"radar": 2, "cross": 0}, f"開戰時依設定發道具 {cs[0].state['me']['items']}")
+check(cs[0].state["me"]["items"] == {"fire": -1, "radar": 2, "cross": 0}, f"開戰時依設定發道具 {cs[0].state['me']['items']}")
 m, o = mover(cs)
 x, y = ship_cell(o)
 r = m.cmd("FIRE", x=x, y=y)
@@ -100,7 +100,7 @@ r = cs2[0].cmd("CREATE", capacity=2); code = r["code"]
 cs2[1].cmd("JOIN", code=code)
 check(cs2[0].cmd("SETTINGS", cross=-2)["code"] == "E_SETTINGS", "-2 不是合法數量 → E_SETTINGS")
 res = cs2[0].cmd("SETTINGS", rules="special", chain=False, radar=-1, cross=-1)
-check(res["ok"] and res["settings"]["items"] == {"radar": -1, "cross": -1}, "設定雷達、十字都無限制")
+check(res["ok"] and res["settings"]["items"] == {"fire": -1, "radar": -1, "cross": -1}, "設定雷達、十字都無限制")
 cs2[0].wait(lambda s: s["phase"] == "PLACING")
 for c in cs2: c.cmd("PLACE", ships=random_fleet())
 cs2[0].wait(lambda s: s["phase"] == "BATTLE")
@@ -116,5 +116,45 @@ for _ in range(10):
     used += 1
 for c in cs2: c.drain()
 check(used == 10, f"無限制道具連用 10 次都成功（{used}）")
-check(cs2[0].state["me"]["items"] == {"radar": -1, "cross": -1}, "用過之後仍是無限制")
+check(cs2[0].state["me"]["items"] == {"fire": -1, "radar": -1, "cross": -1}, "用過之後仍是無限制")
+
+# ---- 單發可以設成 0，但單發和十字砲彈至少一個無限制
+cs3 = [Client("127.0.0.1", web, n) for n in ["單甲", "單乙"]]
+r = cs3[0].cmd("CREATE", capacity=2); code = r["code"]
+cs3[1].cmd("JOIN", code=code)
+cs3[0].cmd("SETTINGS", rules="special")
+check(cs3[0].cmd("SETTINGS", fire=2)["code"] == "E_SETTINGS", "單發改 2、十字是 1 → 兩個都不是無限，拒絕")
+check(cs3[0].cmd("SETTINGS", fire=0, cross=-1)["ok"], "單發 0、十字無限制 → 可以")
+check(cs3[0].cmd("SETTINGS", cross=3)["code"] == "E_SETTINGS", "這時十字改成 3（單發是 0）→ 拒絕")
+st3 = cs3[0].cmd("SETTINGS", radar=0)["settings"]
+check(st3["items"] == {"fire": 0, "radar": 0, "cross": -1}, f"最後設定 {st3['items']}")
+cs3[0].wait(lambda s: s["phase"] == "PLACING")
+for c in cs3: c.cmd("PLACE", ships=random_fleet())
+cs3[0].wait(lambda s: s["phase"] == "BATTLE")
+m, o = mover(cs3)
+check(m.cmd("FIRE", x=0, y=0)["code"] == "E_ITEM", "單發設 0 → 開火被拒絕 E_ITEM")
+check(m.cmd("CROSS", x=4, y=4)["ok"], "改用十字砲彈可以")
+for c in cs3: c.t.close()
+
+# ---- 機器人：單發是 0 時會自己改用十字砲彈，能打完整局
+cs4 = Client("127.0.0.1", web, "單丙")
+r = cs4.cmd("CREATE", capacity=2)
+cs4.cmd("SETTINGS", rules="special", fire=0, cross=-1, radar=0)
+cs4.cmd("ADD_BOT"); time.sleep(1.5)
+cs4.cmd("ADD_BOT") if False else None
+cs4.wait(lambda s: s["phase"] == "PLACING", 10)
+cs4.cmd("PLACE", ships=random_fleet())
+cs4.wait(lambda s: s["phase"] == "BATTLE", 10)
+end = time.time() + 120
+while time.time() < end:
+    cs4.drain()
+    st = cs4.state
+    if st["phase"] == "OVER": break
+    if st.get("turn") == "單丙":
+        with srv.lock:
+            p = srv.players[st["my_target"]]
+            x, y = next((x, y) for y in range(10) for x in range(10) if (x, y) not in p.incoming)
+        cs4.cmd("CROSS", x=x, y=y)
+    time.sleep(0.05)
+check(cs4.state["phase"] == "OVER", f"機器人只用十字砲彈也能打完整局（勝方 {cs4.state.get('winner')}）")
 print("FAILS", fails)

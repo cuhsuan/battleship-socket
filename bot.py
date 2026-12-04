@@ -133,12 +133,14 @@ def run_bot(host, port, name, join="", create=0, watch="", delay=1.2, rematch=Fa
                             if tgt is None:
                                 continue
                             x, y = choose_target(tgt["incoming"])
-                            send({"cmd": "FIRE", "target": tgt["name"], "x": x, "y": y})
+                            items = (m.get("me") or {}).get("items") or {}
+                            use_cross = items.get("fire", -1) == 0 and items.get("cross", 0) != 0   # 單發用完就改用十字砲彈
+                            send({"cmd": "CROSS" if use_cross else "FIRE", "target": tgt["name"], "x": x, "y": y})
                     elif m["phase"] == "OVER" and rematch and name not in m.get("rematch", []) and m.get("winner"):
                         pass
                     elif m["phase"] == "WAITING":
                         say(f"[{name}] 在房間 {m['code']} 等待其他玩家")
-                elif m.get("ok") is False and m.get("cmd") == "FIRE":
+                elif m.get("ok") is False and m.get("cmd") in ("FIRE", "CROSS"):
                     fired_turn = None                       # 開火被拒（例如剛好暫停）：下次收到狀態再試一次
                     say("錯誤：", m.get("code"), m.get("msg"))
                 elif m.get("ok") is False and m.get("code") != "E_COOLDOWN":

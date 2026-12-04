@@ -318,7 +318,8 @@ body.drawer-open main{padding-bottom:36vh}
         <div class="setrow"><span class="lbl" data-en="Mode">模式</span><div class="seg" id="segRules"></div></div>
         <div id="specialRows">
           <div class="setrow"><span class="lbl" data-en="Turns">攻擊方式</span><div class="seg" id="segChain"></div></div>
-          <div class="setrow"><span class="lbl" data-en="Radar">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted" data-en="per player, per game (∞ = unlimited)">每人每局次數（∞＝無限制）</span></div>
+          <div class="setrow"><span class="lbl" data-en="Single shot">單發砲擊</span><div class="stepper" id="stFire"></div><span class="muted" data-en="per player, per game (∞ = unlimited)">每人每局次數（∞＝無限制）</span></div>
+          <div class="setrow"><span class="lbl" data-en="Radar">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted" data-en="per player, per game">每人每局次數</span></div>
           <div class="setrow"><span class="lbl" data-en="Cross shot">十字砲彈</span><div class="stepper" id="stCross"></div><span class="muted" data-en="per player, per game">每人每局次數</span></div>
         </div>
         <div class="help" id="setHelp"></div>
@@ -437,6 +438,7 @@ const key = (x, y) => x + "," + y;
 /* ---------------- 狀態 ---------------- */
 let ws = null, myName = "", myToken = "", loggedIn = false, wantLogin = false;
 let S = null, LOBBY = null, stateAt = 0, lastRecv = 0, rtt = null, pingAt = 0;
+const baseTool = () => { const it = (S && S.me && S.me.items) || {}; return it.fire === 0 ? "cross" : "fire"; };   // 單發用完就預設十字砲彈
 let manual = false, viewName = null, tool = "fire", sel = null, cover = false, matching = false;
 let place = {ships: {}, pick: null, dir: "H", ready: false};
 const pending = {};            // cmd -> [resolve...]
@@ -717,7 +719,7 @@ function renderRoom() {
   if (prevPhase !== ph) {
     manual = false; setOpen = false;
     if (ph === "PLACING") { place = {ships: {}, pick: FLEET[0].id, dir: "H", ready: false}; $("bigBoard")._c = null; }
-    if (ph === "BATTLE") { tool = "fire"; sel = null; viewName = null; $("bigBoard")._c = null; }
+    if (ph === "BATTLE") { tool = baseTool(); sel = null; viewName = null; $("bigBoard")._c = null; }
     if (ph === "OVER") { viewName = null; }
     prevPhase = ph;
   }
@@ -734,8 +736,9 @@ const ITEM_STEPS = [0, 1, 2, 3, -1];          // 道具數量可選 0、1、2、
 const num = n => n < 0 ? "∞" : String(n);
 function rulesText(s) {
   if (!s || s.rules === "normal") return L("一般模式", "Normal mode");
-  return L(`特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${num(s.items.radar)}／十字 ${num(s.items.cross)}`,
-           `Special · ${s.chain ? "hit = fire again" : "one shot per turn"} · radar ${num(s.items.radar)} / cross ${num(s.items.cross)}`);
+  const f = s.items.fire ?? -1, fz = f < 0 ? "" : L(`單發 ${f}／`, `single ${f} / `);
+  return L(`特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · ${fz}雷達 ${num(s.items.radar)}／十字 ${num(s.items.cross)}`,
+           `Special · ${s.chain ? "hit = fire again" : "one shot per turn"} · ${fz}radar ${num(s.items.radar)} / cross ${num(s.items.cross)}`);
 }
 let setOpen = false;
 function renderSettings() {
@@ -768,16 +771,19 @@ function renderSettings() {
   seg($("segChain"), [[false, L("輪流攻擊", "One shot per turn")], [true, L("命中連續攻擊", "Hit = fire again")]], s.chain, "chain");
   const step = (el, k) => {
     const n = s.items[k], i = ITEM_STEPS.indexOf(n); el.innerHTML = "";
-    const minus = document.createElement("button"); minus.textContent = "−"; minus.disabled = !owner || i <= 0; minus.onclick = () => set({[k]: ITEM_STEPS[i - 1]});
+    const other = k === "fire" ? "cross" : k === "cross" ? "fire" : null;
+    const locked = other && n < 0 && (s.items[other] ?? -1) >= 0;      // 單發和十字砲彈至少要有一個是無限制
+    const minus = document.createElement("button"); minus.textContent = "−"; minus.disabled = !owner || i <= 0 || locked; minus.onclick = () => set({[k]: ITEM_STEPS[i - 1]});
+    if (locked) minus.title = L("單發和十字砲彈至少要有一個是無限制", "Single shot or cross shot must stay unlimited");
     const val = document.createElement("b"); val.textContent = num(n); val.title = n < 0 ? L("無限制", "unlimited") : "";
     const plus = document.createElement("button"); plus.textContent = "＋"; plus.disabled = !owner || i >= ITEM_STEPS.length - 1; plus.onclick = () => set({[k]: ITEM_STEPS[i + 1]});
     if (owner) el.append(minus, val, plus); else el.append(val);
   };
-  step($("stRadar"), "radar"); step($("stCross"), "cross");
+  step($("stFire"), "fire"); step($("stRadar"), "radar"); step($("stCross"), "cross");
   $("setHelp").textContent = s.rules === "normal"
     ? L("一般模式：沒有道具，命中可以繼續開火，沒中就換下一位。", "Normal: no items. A hit lets you fire again; a miss passes the turn.")
     : (s.chain ? L("命中可以繼續開火，沒中才換人。", "A hit lets you fire again; a miss passes the turn. ") : L("每人每回合只能攻擊一次，不論有沒有命中都換人。", "One attack per turn, hit or miss. "))
-      + L("雷達：回報一格周圍 3×3 內還有幾格船（用掉回合）。十字砲彈：中心加上下左右 5 格齊發。", "Radar: reports how many ship cells remain in a 3×3 area (uses your turn). Cross shot: hits the center plus 4 neighbors at once.");
+      + L("雷達：回報一格周圍 3×3 內還有幾格船（用掉回合）。十字砲彈：中心加上下左右 5 格齊發。單發和十字砲彈至少要有一個是無限制。", "Radar: reports how many ship cells remain in a 3×3 area (uses your turn). Cross shot: hits the center plus 4 neighbors at once. Single shot or cross shot must stay unlimited.");
 }
 
 function renderWaiting() {
@@ -894,10 +900,11 @@ function renderTools(isTarget, myTurn, b) {
   const mk = (id, label, n) => {
     const x = document.createElement("button"); x.textContent = label + (n == null ? "" : n < 0 ? L("（無限）", " (∞)") : L(`（剩 ${n}）`, ` (${n} left)`));
     x.className = tool === id ? "on" : ""; x.disabled = !myTurn || n === 0;
-    x.onclick = () => { tool = (tool === id && id !== "fire") ? "fire" : id; renderBattle(); }; return x;
+    x.onclick = () => { tool = (tool === id && id !== baseTool()) ? baseTool() : id; renderBattle(); }; return x;
   };
   const special = st.settings && st.settings.rules === "special";
-  if (special) t.append(mk("fire", L("單發砲擊", "Single shot")), mk("radar", L("雷達掃描", "Radar"), items.radar), mk("cross", L("十字砲彈", "Cross shot"), items.cross));
+  if (tool === "fire" && items.fire === 0) tool = baseTool();
+  if (special) t.append(mk("fire", L("單發砲擊", "Single shot"), items.fire), mk("radar", L("雷達掃描", "Radar"), items.radar), mk("cross", L("十字砲彈", "Cross shot"), items.cross));
   const go = document.createElement("button"); go.className = "primary";
   go.textContent = sel ? `${tool === "radar" ? L("掃描", "Scan") : L("開火", "Fire")} ${coord(sel.x, sel.y)}` : L("先點一格", "Pick a cell");
   go.disabled = !myTurn || !sel; go.onclick = doAttack; t.append(go);
@@ -912,7 +919,7 @@ function doAttack() {
   const c = {fire: "FIRE", radar: "RADAR", cross: "CROSS"}[tool], t = tool, p = sel;
   cmd(c, {target: S.my_target, x: p.x, y: p.y}).then(r => {
     if (!r.ok) { toast(errText(r)); return; }
-    sel = null; tool = "fire";
+    sel = null; tool = baseTool();
     if (t === "radar") toast(L(`雷達：${r.at} 周圍還有 ${r.count} 格船`, `Radar: ${r.count} ship cell(s) around ${r.at}`), true);
   });
 }

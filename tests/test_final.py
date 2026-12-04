@@ -53,7 +53,7 @@ for c in cs:
     check(place_random(c)["ok"], f"{c.name} 佈陣")
 cs[0].wait(lambda s: s["phase"] == "BATTLE")
 st = cs[0].state
-check(st["me"]["items"] == {"radar": 1, "cross": 1}, "每人開局有雷達與十字各 1 次")
+check(st["me"]["items"] == {"fire": -1, "radar": 1, "cross": 1}, "每人開局：單發無限、雷達與十字各 1 次")
 # 錯誤情境：不是自己回合、未知座標、重複用道具
 turn = st["turn"]
 other = next(c for c in cs if c.name != turn)

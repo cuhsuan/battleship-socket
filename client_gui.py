@@ -1090,6 +1090,8 @@ class App:
             ri = tk.Frame(self.ctrl, bg=BG)
             ri.pack(fill="x", pady=2)
             items = me.get("items", {})
+            if self.tool == "fire" and items.get("fire") == 0:
+                self.tool = "cross"                                   # 單發用完就改用十字砲彈
             for tid, label in (("fire", L("單發", "Single")), ("radar", L("雷達掃描", "Radar")), ("cross", L("十字砲彈", "Cross shot"))):
                 n = items.get(tid)
                 on = self.tool == tid
@@ -1151,7 +1153,9 @@ class App:
             if owner:
                 b1 = FlatButton(parent, "−", lambda: set_(**{k: steps[max(0, i - 1)]}), color=CARD, fg=TEXT, font=self.f["bb"], padx=8, pady=1)
                 b1.pack(side="left")
-                b1.set_enabled(i > 0)
+                other = {"fire": "cross", "cross": "fire"}.get(k)
+                locked = other and n < 0 and sett["items"].get(other, -1) >= 0     # 單發和十字砲彈至少一個無限制
+                b1.set_enabled(i > 0 and not locked)
             tk.Label(parent, text="∞" if n < 0 else str(n), font=self.f["mb"], fg=TEXT, bg=PANEL, width=3).pack(side="left")
             if owner:
                 b2 = FlatButton(parent, "＋", lambda: set_(**{k: steps[min(len(steps) - 1, i + 1)]}), color=CARD, fg=TEXT, font=self.f["bb"], padx=8, pady=1)
@@ -1160,11 +1164,12 @@ class App:
         seg(row(L("模式", "Mode")), [("normal", L("一般模式", "Normal")), ("special", L("特殊模式", "Special"))], sett["rules"], "rules")
         if sett["rules"] == "special":
             seg(row(L("攻擊方式", "Turns")), [(False, L("輪流攻擊", "One shot")), (True, L("命中連續", "Hit = again"))], sett["chain"], "chain")
+            stepper(row(L("單發砲擊", "Single")), "fire")
             stepper(row(L("雷達掃描", "Radar")), "radar")
             stepper(row(L("十字砲彈", "Cross")), "cross")
         tip = (L("沒有道具，命中可以繼續開火。", "No items; a hit lets you fire again.") if sett["rules"] == "normal" else
                (L("命中可以繼續開火。", "A hit lets you fire again. ") if sett["chain"] else L("每回合只能攻擊一次。", "One attack per turn. "))
-               + L("道具數量為每人每局。", "Item counts are per player, per game."))
+               + L("道具數量為每人每局；單發和十字砲彈至少一個無限制。", "Counts are per player, per game; single or cross must be unlimited."))
         tk.Label(card, text=tip, font=self.f["s"], fg=MUTED, bg=PANEL, anchor="w", justify="left", wraplength=270).pack(fill="x", pady=(6, 0))
 
     def pick_color(self, c):
@@ -1251,6 +1256,8 @@ class App:
                 self.select_ship(used[c])
         elif c and st["phase"] == "BATTLE" and st["role"] == "player" and view != st["you"]:
             # 不在本地擋「沒輪到你」或「重複」，交給 Server 判定，影片才看得到 Server 的驗證
+            if self.tool == "fire" and (st.get("me") or {}).get("items", {}).get("fire") == 0:
+                self.tool = "cross"                                   # 單發用完：這一下改用十字砲彈
             cmd = {"fire": "FIRE", "radar": "RADAR", "cross": "CROSS"}[self.tool]
             self.send({"cmd": cmd, "target": view, "x": c[0], "y": c[1]})
             self.tool = "fire"
