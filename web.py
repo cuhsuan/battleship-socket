@@ -200,6 +200,10 @@ class WebServer:
                 return self.respond(c, "405 Method Not Allowed", "只支援 GET")
             if path == "/health":
                 return self.respond(c, "200 OK", "ok")
+            if path == "/api/info":
+                from server import local_ips              # 分享按鈕用：主機在區網裡的 IP（從本機開網頁時，網址裡只有 127.0.0.1）
+                body = json.dumps({"ips": local_ips(), "web_port": self.port, "name": self.server.name}, ensure_ascii=False)
+                return self.respond(c, "200 OK", body, TYPES[".json"])
             if path == "/api/leaderboard":
                 body = json.dumps({"rows": self.server.store.leaderboard(20),
                                    "recent": self.server.store.recent(8)}, ensure_ascii=False)

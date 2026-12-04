@@ -124,6 +124,13 @@ table.lb tr.me td{background:#0f3340}
 @keyframes rise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-220px);opacity:0}}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#3a1d1d;border:1px solid #9a3a30;color:#ffd0c9;padding:10px 18px;border-radius:8px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 #toast.show{opacity:1}#toast.info{background:#0d3a35;border-color:var(--teal);color:#b8fff4}
+header button{white-space:nowrap;padding:.4em .8em}
+@media(max-width:560px){header .logo small{display:none}header{gap:8px;padding:8px 10px}}
+.banner:empty{display:none}
+#shareBox{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+#shareBox .card{max-width:380px;width:100%;text-align:center}
+#shareBox canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;border-radius:8px;margin:6px auto 10px;display:block}
+#shareUrl{width:100%;font:13px ui-monospace,Consolas,monospace;text-align:center;margin-bottom:10px}
 #overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;font-size:18px;text-align:center}
 .help{font-size:13px;color:var(--dim);line-height:1.7}
 </style>
@@ -132,6 +139,7 @@ table.lb tr.me td{background:#0f3340}
 <header>
   <div class="logo">海戰棋<small>BATTLESHIP · WEB</small></div>
   <div class="sp"></div>
+  <button id="btnShare" title="分享網址與 QR Code">分享</button>
   <span class="pill" id="who"></span>
   <span class="pill" id="conn"><span class="dot"></span><span id="connTxt">尚未連線</span></span>
 </header>
@@ -185,6 +193,7 @@ table.lb tr.me td{background:#0f3340}
     <span class="tag" id="modeTag"></span>
     <span class="muted" id="phaseTxt"></span>
     <span style="flex:1"></span>
+    <button id="btnInvite">邀請（QR）</button>
     <button id="btnCover" class="hidden">遮住我的船</button>
     <button id="btnSurrender" class="warn hidden">投降</button>
     <button id="btnLeave">離開房間</button>
@@ -219,9 +228,23 @@ table.lb tr.me td{background:#0f3340}
   </div>
 </section>
 </main>
+<div id="shareBox" class="hidden">
+  <div class="card">
+    <h3 id="shareTitle">分享</h3>
+    <div class="muted" id="shareSub" style="margin-bottom:6px"></div>
+    <canvas id="qrCanvas"></canvas>
+    <input type="text" id="shareUrl" readonly>
+    <div class="row" style="justify-content:center">
+      <button class="primary" id="btnCopy">複製網址</button>
+      <button id="btnShareClose">關閉</button>
+    </div>
+    <div class="help" style="margin-top:10px">手機要和主機連同一個 Wi-Fi 或熱點，用相機掃 QR Code 就能直接開網頁加入。</div>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="overlay" class="hidden"></div>
 
+<script src="/qr.js"></script>
 <script>
 "use strict";
 const SIZE = 10, COLS = "ABCDEFGHIJ";
@@ -293,7 +316,7 @@ function onMsg(m) {
   }
   if (m.event === "LOBBY") { LOBBY = m; matching = !!m.matching; }
   if (m.event === "STATE") { S = m; stateAt = Date.now(); render(); return; }
-  if (m.event === "LOBBY") { const back = S !== null; S = null; render(); if (back) refreshLeaderboard(); return; }
+  if (m.event === "LOBBY") { const back = S !== null; S = null; render(); if (back) refreshLeaderboard(); tryAutoJoin(); return; }
   onEvent(m);
 }
 
@@ -737,6 +760,47 @@ setInterval(() => {
   const left = Math.max(0, S.turn_remain - (Date.now() - stateAt) / 1000);
   el.textContent = Math.ceil(left); el.style.color = left <= 5 ? "var(--red)" : "";
 }, 250);
+
+/* ---------------- 分享（複製網址＋QR Code） ---------------- */
+let siteInfo = null;
+const joinRoom = new URLSearchParams(location.search).get("room");     // 從邀請連結進來：登入後自動加入這個房間
+let joinPending = joinRoom && /^\d{4}$/.test(joinRoom) ? joinRoom : null;
+fetch("/api/info").then(r => r.json()).then(d => { siteInfo = d; }).catch(() => {});
+function baseUrl() {
+  const h = location.hostname;
+  const local = h === "localhost" || h === "::1" || h === "[::1]" || /^127\./.test(h);
+  if (local && siteInfo && siteInfo.ips && siteInfo.ips.length)          // 主機自己用 localhost 開，分享時換成區網 IP
+    return `${location.protocol}//${siteInfo.ips[0]}${location.port ? ":" + location.port : ""}/`;
+  return location.origin + "/";
+}
+function openShare(room) {
+  const url = baseUrl() + (room ? `?room=${room}` : "");
+  $("shareTitle").textContent = room ? `邀請加入房間 ${room}` : "分享遊戲網址";
+  $("shareSub").textContent = room ? "對方掃描後輸入暱稱，就會自動進入這個房間" : "對方掃描後就能開啟網頁版";
+  $("shareUrl").value = url;
+  try { QR.draw($("qrCanvas"), url, 8); } catch (e) { toast(e.message); }
+  $("shareBox").classList.remove("hidden");
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const i = $("shareUrl"); i.focus(); i.select(); i.setSelectionRange(0, t.length);   // 區網用 http，瀏覽器常不給剪貼簿 API，改用舊方法
+  try { return document.execCommand("copy"); } catch (e) { return false; }
+}
+$("btnShare").onclick = () => openShare(S && S.code);
+$("btnInvite").onclick = () => openShare(S && S.code);
+$("btnCopy").onclick = () => copyText($("shareUrl").value).then(ok => toast(ok ? "已複製網址" : "無法自動複製，請長按網址手動複製", ok));
+$("btnShareClose").onclick = () => $("shareBox").classList.add("hidden");
+$("shareBox").onclick = e => { if (e.target.id === "shareBox") $("shareBox").classList.add("hidden"); };
+function tryAutoJoin() {
+  if (!joinPending || !loggedIn || S) return;
+  const code = joinPending; joinPending = null;
+  history.replaceState(null, "", location.pathname);
+  cmd("JOIN", {code}).then(r => {
+    if (r.ok) return;
+    if (r.code === "E_PHASE" || r.code === "E_ROOM_FULL") cmd("JOIN", {code, spectate: true}).then(x => toast(x.ok ? `房間 ${code} 已開打，改為觀戰` : (x.msg || x.code)));
+    else toast(r.msg || r.code);
+  });
+}
 
 /* 啟動 */
 show("login"); connect();
