@@ -14,7 +14,7 @@ def check(c, m):
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-    ctx = br.new_context(viewport={"width": 1280, "height": 860}, permissions=["clipboard-read", "clipboard-write"])
+    ctx = br.new_context(viewport={"width": 1280, "height": 860}, locale="zh-TW", permissions=["clipboard-read", "clipboard-write"])
     A = ctx.new_page(); errs = []
     A.on("pageerror", lambda e: errs.append(str(e)))
     A.goto(f"http://127.0.0.1:{web}/")
@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     txt = cv2.QRCodeDetector().detectAndDecode(img)[0]
     check(txt == url, f"QR Code 掃描結果 = 網址：{txt}")
     # 用邀請連結開第二個瀏覽器（測試環境把區網 IP 換回 127.0.0.1）
-    B = br.new_context(viewport={"width": 390, "height": 800}, is_mobile=True).new_page()
+    B = br.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, locale="zh-TW").new_page()
     B.goto(url.replace(local_ips()[0], "127.0.0.1"))
     B.fill("#nameIn", "手機"); B.click("#btnLogin")
     B.wait_for_selector("#room:not(.hidden)", timeout=5000)

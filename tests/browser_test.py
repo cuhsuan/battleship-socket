@@ -15,7 +15,7 @@ def check(c, m):
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-    ctxs = [br.new_context(viewport={"width": 1280, "height": 860}) for _ in range(2)]
+    ctxs = [br.new_context(viewport={"width": 1280, "height": 860}, locale="zh-TW") for _ in range(2)]
     pages = [c.new_page() for c in ctxs]
     errs = []
     for i, p in enumerate(pages):
@@ -102,7 +102,7 @@ with sync_playwright() as pw:
     A.screenshot(path=f"{OUT}/9_lobby_after.png")
     check("1" in A.inner_text("#lbBody"), "大廳排行榜出現戰績")
     # 手機版面
-    m = br.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True); mp = m.new_page(); mp.goto(URL)
+    m = br.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True, locale="zh-TW"); mp = m.new_page(); mp.goto(URL)
     mp.fill("#nameIn", "手機"); mp.click("#btnLogin"); mp.wait_for_selector("#lobby:not(.hidden)"); mp.screenshot(path=f"{OUT}/10_mobile_lobby.png")
     check(not errs, "沒有 JavaScript 錯誤 %s" % errs[:3])
     br.close()

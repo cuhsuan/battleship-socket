@@ -247,7 +247,7 @@ class Server:
         r.spectators.append(p)
         p.room, p.role = r, "spectator"
         log.info("[ROOM] %s 進入房間 %s 觀戰", p.name, r.code)
-        self.room_event(r, {"event": "SPECTATOR", "msg": f"{p.name} 進來觀戰了"})
+        self.room_event(r, {"event": "SPECTATOR", "player": p.name, "msg": f"{p.name} 進來觀戰了"})
         self.push_room(r)
         self.push_lobby()
 
@@ -437,7 +437,7 @@ class Server:
             self.rooms.pop(r.code, None)
             log.info("[ROOM] 房間 %s 已關閉", r.code)
         else:
-            self.room_event(r, {"event": "LEFT", "msg": f"{p.name} {reason}"})
+            self.room_event(r, {"event": "LEFT", "player": p.name, "msg": f"{p.name} {reason}"})
             self.update_pause(r)
             self.push_room(r)
         self.push_lobby()
@@ -525,7 +525,7 @@ class Server:
             conn.send({"ok": True, "cmd": "LOGIN", "name": name, "token": p.token, "resumed": True,
                        "turn_secs": self.turn_secs, "server": self.name})
             if p.room:
-                self.room_event(p.room, {"event": "BACK", "msg": f"{name} 已重新連線"})
+                self.room_event(p.room, {"event": "BACK", "player": name, "msg": f"{name} 已重新連線"})
                 self.update_pause(p.room)
                 self.push_room(p.room)
             else:

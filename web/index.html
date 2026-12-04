@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>海戰棋 BATTLESHIP</title>
 <link rel="icon" href="data:,">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("bs_theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <style>
 :root{--bg:#04101a;--panel:#0b1c2b;--panel2:#10283c;--line:#1b3b55;--text:#d7e6f2;--dim:#7e98ad;--teal:#2dd4bf;--amber:#fbbf24;--red:#ff6b5b;--blue:#38bdf8;--water:#123a57;--water2:#0f324d}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -143,13 +144,53 @@ header button{white-space:nowrap;padding:.4em .8em}
 #shareUrl{width:100%;font:13px ui-monospace,Consolas,monospace;text-align:center;margin-bottom:10px}
 #overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;font-size:18px;text-align:center}
 .help{font-size:13px;color:var(--dim);line-height:1.7}
+/* ---------------- 淺色主題 ---------------- */
+[data-theme=light]{--bg:#eef3f8;--panel:#ffffff;--panel2:#f3f6fa;--line:#cfdae5;--text:#13212e;--dim:#5d7083;--teal:#0f9488;--amber:#c97a06;--red:#d63c2e;--blue:#0284c7;--water:#bcd9f2;--water2:#a9cdee;color-scheme:light}
+[data-theme=dark]{color-scheme:dark}
+[data-theme=light] body{background:radial-gradient(1200px 600px at 20% -10%,#d7e9f7 0,transparent 60%),var(--bg)}
+[data-theme=light] header{background:#ffffffee;backdrop-filter:blur(6px)}
+[data-theme=light] input[type=text]{background:#fff}
+[data-theme=light] button.primary{background:#f5b324;border-color:#e0a114;color:#2a1a00}
+[data-theme=light] button.go,[data-theme=light] .seg button.on,[data-theme=light] .tools button.on{color:#fff}
+[data-theme=light] button.warn{background:#fdecea;border-color:#f1b3ab;color:#b42318}
+[data-theme=light] .pill.ok{border-color:#8fd6cc}[data-theme=light] .pill.bad{border-color:#f1b3ab}
+[data-theme=light] .tag.t2{border-color:#e9c27a}[data-theme=light] .tag.live{border-color:#8fd6cc}
+[data-theme=light] table.lb td{border-bottom-color:#e3eaf1}
+[data-theme=light] table.lb tr.me td{background:#dff4f1}
+[data-theme=light] .code{background:#fff6e0;border-color:#efcf86}
+[data-theme=light] .banner.mine{background:#dff6f2;color:#0b5e56}
+[data-theme=light] .banner.aim{background:#fde9e7;border-color:#f1b3ab;color:#9f2a1e}
+[data-theme=light] .banner.over{background:#fff3d6;color:#7a4b00}
+[data-theme=light] .board{background:#7fb4de;border-color:#5f9ccc}
+[data-theme=light] .board .lab{color:#123a5c}
+[data-theme=light] .clickable .cell:not(.done):hover,[data-theme=light] .cell.sel{background:#8cc2ea}
+[data-theme=light] .cell.pv{background:#9ccbee}
+[data-theme=light] .cell.ship,[data-theme=light] .cell.plc{background:#5f7488}
+[data-theme=light] .cell.reveal{background:#8094a6}
+[data-theme=light] .cell.miss{background:#d6e8f7}
+[data-theme=light] .cell.miss::after{background:linear-gradient(45deg,transparent 42%,#5b7c99 42%,#5b7c99 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#5b7c99 42%,#5b7c99 58%,transparent 58%)}
+[data-theme=light] .cell.hit,[data-theme=light] .cell.hitown{background:#fff1cc}
+[data-theme=light] .cell.sunk{background:#f8d3cf}
+[data-theme=light] .cell.sunkship{background:#b98a84}
+[data-theme=light] .cell.radar[data-count]::before{text-shadow:0 0 3px #fff}
+[data-theme=light] .shipchip i{background:#5f7488}
+[data-theme=light] .shipchip.sel{background:#fff3d6}
+[data-theme=light] .log{background:#fff}
+[data-theme=light] .log .t{color:#8aa0b3}
+[data-theme=light] .cbtn.mine{border-color:#13212e}
+[data-theme=light] #toast{background:#fde9e7;border-color:#f1b3ab;color:#9f2a1e;box-shadow:0 6px 20px #0002}
+[data-theme=light] #toast.info{background:#dff6f2;border-color:#8fd6cc;color:#0b5e56}
+[data-theme=light] .floatemo{text-shadow:0 2px 6px #0004}
+[data-theme=light] #shareBox{background:#13212e99}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">海戰棋<small>BATTLESHIP · WEB</small></div>
+  <div class="logo"><span data-en="Battleship">海戰棋</span><small>BATTLESHIP · WEB</small></div>
   <div class="sp"></div>
-  <button id="btnShare" title="分享網址與 QR Code">分享</button>
+  <button id="btnTheme" title="深色／淺色"></button>
+  <button id="btnLang" title="中文／English"></button>
+  <button id="btnShare" data-en="Share" data-en-title="Share link & QR code" title="分享網址與 QR Code">分享</button>
   <span class="pill" id="who"></span>
   <span class="pill" id="conn"><span class="dot"></span><span id="connTxt">尚未連線</span></span>
 </header>
@@ -157,42 +198,42 @@ header button{white-space:nowrap;padding:.4em .8em}
 <!-- ======================== 登入 ======================== -->
 <section id="login" class="screen">
   <div class="card">
-    <h1>海戰棋</h1>
+    <h1 data-en="BATTLESHIP">海戰棋</h1>
     <div class="sub">BATTLESHIP · TCP / WEBSOCKET</div>
-    <div class="muted" style="margin-bottom:6px">你的暱稱（1~12 個字）</div>
+    <div class="muted" style="margin-bottom:6px" data-en="Your nickname (1–12 characters)">你的暱稱（1~12 個字）</div>
     <div class="row">
       <input type="text" id="nameIn" maxlength="12" autocomplete="off" style="flex:1">
-      <button id="btnRand">隨機</button>
+      <button id="btnRand" data-en="Random">隨機</button>
     </div>
-    <div class="row" style="margin-top:14px"><button class="primary" id="btnLogin" style="flex:1">進入</button></div>
+    <div class="row" style="margin-top:14px"><button class="primary" id="btnLogin" style="flex:1" data-en="Enter">進入</button></div>
     <div class="err" id="loginErr" style="margin-top:10px"></div>
-    <div class="help">瀏覽器會記住你的登入憑證（token）。同一個暱稱換裝置登入時會被擋下，請換一個暱稱。</div>
+    <div class="help" data-en="Your browser remembers your login token. A nickname registered on another device will be refused — pick a different one.">瀏覽器會記住你的登入憑證（token）。同一個暱稱換裝置登入時會被擋下，請換一個暱稱。</div>
   </div>
 </section>
 <!-- ======================== 大廳 ======================== -->
 <section id="lobby" class="screen hidden">
   <div class="lobbygrid">
     <div class="card">
-      <h2>大廳</h2>
+      <h2 data-en="Lobby">大廳</h2>
       <div class="row">
-        <button class="primary" id="btnCreate">建立房間（4 人上限）</button>
-        <label class="muted"><input type="checkbox" id="chk2v2"> 2v2 組隊（需 4 人，可加機器人）</label>
+        <button class="primary" id="btnCreate" data-en="Create room (max 4)">建立房間（4 人上限）</button>
+        <label class="muted"><input type="checkbox" id="chk2v2"> <span data-en="2v2 teams (4 players, bots allowed)">2v2 組隊（需 4 人，可加機器人）</span></label>
       </div>
       <div class="row" style="margin-top:10px">
         <button id="btnMatch">快速配對</button>
-        <input type="text" id="codeIn" placeholder="房號 4 碼" maxlength="4" inputmode="numeric" style="width:9em">
-        <button id="btnJoin">加入</button>
-        <button id="btnWatch">觀戰</button>
+        <input type="text" id="codeIn" placeholder="房號 4 碼" data-en-ph="4-digit room code" maxlength="4" inputmode="numeric" style="width:9em">
+        <button id="btnJoin" data-en="Join">加入</button>
+        <button id="btnWatch" data-en="Watch">觀戰</button>
       </div>
       <div class="muted" id="matchTip" style="margin-top:8px"></div>
-      <h3 style="margin-top:16px">目前的房間</h3>
+      <h3 style="margin-top:16px" data-en="Rooms">目前的房間</h3>
       <div class="rooms" id="roomList"></div>
     </div>
     <div class="card">
-      <h2>排行榜</h2>
+      <h2 data-en="Leaderboard">排行榜</h2>
       <div class="muted" id="myStats" style="margin-bottom:8px"></div>
-      <table class="lb"><thead><tr><th>#</th><th>暱稱</th><th>勝</th><th>場</th><th>勝率</th><th>命中率</th></tr></thead><tbody id="lbBody"></tbody></table>
-      <div class="muted" id="lbEmpty" style="margin-top:8px">還沒有人打完一局，戰績會存在 Server 的 SQLite 資料庫。</div>
+      <table class="lb"><thead><tr><th>#</th><th data-en="Name">暱稱</th><th data-en="W">勝</th><th data-en="G">場</th><th data-en="Win%">勝率</th><th data-en="Acc.">命中率</th></tr></thead><tbody id="lbBody"></tbody></table>
+      <div class="muted" id="lbEmpty" style="margin-top:8px" data-en="No finished games yet. Results are stored in the server's SQLite database.">還沒有人打完一局，戰績會存在 Server 的 SQLite 資料庫。</div>
     </div>
   </div>
 </section>
@@ -204,31 +245,31 @@ header button{white-space:nowrap;padding:.4em .8em}
     <span class="tag" id="rulesTag"></span>
     <span class="muted" id="phaseTxt"></span>
     <span style="flex:1"></span>
-    <button id="btnInvite">邀請（QR）</button>
+    <button id="btnInvite" data-en="Invite (QR)">邀請（QR）</button>
     <button id="btnCover" class="hidden">遮住我的船</button>
-    <button id="btnSurrender" class="warn hidden">投降</button>
-    <button id="btnLeave">離開房間</button>
+    <button id="btnSurrender" class="warn hidden" data-en="Surrender">投降</button>
+    <button id="btnLeave" data-en="Leave room">離開房間</button>
   </div>
   <div class="banner" id="banner"></div>
   <div class="roomgrid">
     <div>
       <div id="setCard" class="card hidden">
-        <h3 style="margin-bottom:4px">遊戲設定 <span class="muted" id="setWho" style="font-weight:400;font-size:13px"></span></h3>
-        <div class="setrow"><span class="lbl">模式</span><div class="seg" id="segRules"></div></div>
+        <h3 style="margin-bottom:4px"><span data-en="Game settings">遊戲設定</span> <span class="muted" id="setWho" style="font-weight:400;font-size:13px"></span></h3>
+        <div class="setrow"><span class="lbl" data-en="Mode">模式</span><div class="seg" id="segRules"></div></div>
         <div id="specialRows">
-          <div class="setrow"><span class="lbl">攻擊方式</span><div class="seg" id="segChain"></div></div>
-          <div class="setrow"><span class="lbl">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted">每人每局次數</span></div>
-          <div class="setrow"><span class="lbl">十字砲彈</span><div class="stepper" id="stCross"></div><span class="muted">每人每局次數</span></div>
+          <div class="setrow"><span class="lbl" data-en="Turns">攻擊方式</span><div class="seg" id="segChain"></div></div>
+          <div class="setrow"><span class="lbl" data-en="Radar">雷達掃描</span><div class="stepper" id="stRadar"></div><span class="muted" data-en="per player, per game">每人每局次數</span></div>
+          <div class="setrow"><span class="lbl" data-en="Cross shot">十字砲彈</span><div class="stepper" id="stCross"></div><span class="muted" data-en="per player, per game">每人每局次數</span></div>
         </div>
         <div class="help" id="setHelp"></div>
       </div>
       <div id="waitPane" class="card hidden">
-        <h3>等待玩家</h3>
+        <h3 data-en="Waiting for players">等待玩家</h3>
         <div class="plist" id="plist"></div>
-        <div class="muted" style="margin:8px 0 4px">板子顏色（開戰後鎖定，聊天與戰況也用這個顏色）</div>
+        <div class="muted" style="margin:8px 0 4px" data-en="Board color (locked once the battle starts; also used for your chat and log)">板子顏色（開戰後鎖定，聊天與戰況也用這個顏色）</div>
         <div class="colors" id="colorsW"></div>
         <div class="row" style="margin-top:14px">
-          <button id="btnBot">＋ 加入機器人</button>
+          <button id="btnBot" data-en="＋ Add bot">＋ 加入機器人</button>
           <button class="go" id="btnStart">開始遊戲</button>
         </div>
         <div class="help" style="margin-top:10px" id="waitHelp"></div>
@@ -243,7 +284,7 @@ header button{white-space:nowrap;padding:.4em .8em}
     <aside class="side">
       <div class="thumbs" id="thumbs"></div>
       <div class="log" id="log"></div>
-      <form class="chat" id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="聊天…" autocomplete="off"><button>送出</button></form>
+      <form class="chat" id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="聊天…" data-en-ph="Chat…" autocomplete="off"><button data-en="Send">送出</button></form>
       <div class="emotes" id="emotes"></div>
     </aside>
   </div>
@@ -256,10 +297,10 @@ header button{white-space:nowrap;padding:.4em .8em}
     <canvas id="qrCanvas"></canvas>
     <input type="text" id="shareUrl" readonly>
     <div class="row" style="justify-content:center">
-      <button class="primary" id="btnCopy">複製網址</button>
-      <button id="btnShareClose">關閉</button>
+      <button class="primary" id="btnCopy" data-en="Copy link">複製網址</button>
+      <button id="btnShareClose" data-en="Close">關閉</button>
     </div>
-    <div class="help" style="margin-top:10px">手機要和主機連同一個 Wi-Fi 或熱點，用相機掃 QR Code 就能直接開網頁加入。</div>
+    <div class="help" style="margin-top:10px" data-en="Phones must be on the same Wi-Fi or hotspot as the host. Scan the QR code with the camera to open the game.">手機要和主機連同一個 Wi-Fi 或熱點，用相機掃 QR Code 就能直接開網頁加入。</div>
   </div>
 </div>
 <div id="toast"></div>
@@ -269,9 +310,46 @@ header button{white-space:nowrap;padding:.4em .8em}
 <script>
 "use strict";
 const SIZE = 10, COLS = "ABCDEFGHIJ";
-const FLEET = [{id:"carrier",n:"航空母艦",l:5},{id:"battleship",n:"戰艦",l:4},{id:"cruiser",n:"巡洋艦",l:3},{id:"submarine",n:"潛艇",l:3},{id:"destroyer",n:"驅逐艦",l:2}];
+const FLEET = [{id:"carrier",n:"航空母艦",e:"Carrier",l:5},{id:"battleship",n:"戰艦",e:"Battleship",l:4},{id:"cruiser",n:"巡洋艦",e:"Cruiser",l:3},{id:"submarine",n:"潛艇",e:"Submarine",l:3},{id:"destroyer",n:"驅逐艦",e:"Destroyer",l:2}];
+/* ---------------- 語言（中文／English）與主題（深色／淺色） ---------------- */
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
+let lang = store.get("bs_lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+let theme = store.get("bs_theme") || (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+const L = (zh, en) => lang === "en" ? en : zh;          // 介面字串：L("中文", "English")
+const shipName = f => L(f.n, f.e);
+const shipByZh = n => { const f = FLEET.find(q => q.n === n); return f ? shipName(f) : n; };
+const ERR_EN = {E_BAD_REQUEST: "Malformed message", E_UNKNOWN_CMD: "Unknown command", E_AUTH: "Please log in first",
+  E_NAME: "Nickname must be 1–12 characters", E_NAME_TAKEN: "That nickname is online or registered on another device — pick another",
+  E_IN_ROOM: "You are already in a room", E_NO_ROOM: "Room not found", E_ROOM_FULL: "Room is full", E_NOT_IN_ROOM: "You are not in a room",
+  E_PHASE: "Not allowed right now", E_PLACE: "Invalid fleet placement", E_TURN: "Not your turn", E_RANGE: "Coordinates out of range",
+  E_REPEAT: "That cell was already fired at", E_CHAT: "Message must be 1–80 characters", E_TARGET: "You can only attack your assigned target",
+  E_OWNER: "Only the host can do this", E_NOT_ENOUGH: "Not enough players", E_SPECTATOR: "Spectators can't do that",
+  E_CAPACITY: "Capacity must be 2–4", E_COOLDOWN: "Too fast, wait a moment", E_EMOTE: "Unknown emote",
+  E_COLOR: "That color is taken", E_ITEM: "Item not available (normal mode, or used up)", E_SETTINGS: "Invalid settings"};
+const errText = r => (lang === "en" && r.code && ERR_EN[r.code]) || r.msg || r.code || L("操作失敗", "Failed");
+function applyStatic() {
+  document.documentElement.lang = lang === "en" ? "en" : "zh-Hant";
+  document.documentElement.dataset.theme = theme;
+  for (const el of document.querySelectorAll("[data-en]")) {
+    if (el.dataset.zh == null) el.dataset.zh = el.textContent;
+    el.textContent = lang === "en" ? el.dataset.en : el.dataset.zh;
+  }
+  for (const el of document.querySelectorAll("[data-en-ph]")) {
+    if (el.dataset.zhPh == null) el.dataset.zhPh = el.placeholder;
+    el.placeholder = lang === "en" ? el.dataset.enPh : el.dataset.zhPh;
+  }
+  for (const el of document.querySelectorAll("[data-en-title]")) {
+    if (el.dataset.zhTitle == null) el.dataset.zhTitle = el.title;
+    el.title = lang === "en" ? el.dataset.enTitle : el.dataset.zhTitle;
+  }
+  $("btnLang").textContent = lang === "en" ? "中文" : "EN";
+  $("btnTheme").textContent = theme === "light" ? "🌙" : "☀️";
+  $("btnTheme").title = L(theme === "light" ? "切換成深色" : "切換成淺色", theme === "light" ? "Dark mode" : "Light mode");
+}
 const COLORS = ["#ff6b5b","#38bdf8","#fbbf24","#4ade80","#a78bfa","#f472b6","#fb923c","#2dd4bf"];
 const EMOTES = {laugh:"😂",cool:"😎",angry:"😠",cry:"😭",tongue:"😛",sleep:"😴",boom:"💥",gg:"GG"};
+const ADJ_EN = ["Brave","Lost","Sleepy","Speedy","Shy","Grumpy","Shiny","Lucky","Hungry","Chill","Mighty","Sassy","Cute","Calm","Fiery"];
+const NOUN_EN = ["Whale","Squid","Dolphin","Gull","Crab","Seal","Shark","Turtle","Jelly","Puffer","Otter","Eel"];
 const ADJ = ["勇敢的","迷路的","愛睡的","超快的","害羞的","暴躁的","閃亮的","神秘的","餓扁的","淡定的","無敵的","傲嬌的","呆萌的","冷靜的","熱血的"];
 const NOUN = ["鯨魚","章魚","海豚","海鷗","螃蟹","企鵝","鯊魚","海龜","水母","河豚","海獺","龍蝦"];
 const $ = id => document.getElementById(id);
@@ -296,13 +374,13 @@ function connect() {
   if (ws && ws.readyState <= 1) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${proto}//${location.host}/ws`);
-  setConn("連線中…", "");
-  ws.onopen = () => { lastRecv = Date.now(); setConn("已連線", "ok"); if (wantLogin) doLogin(); };
+  setConn(L("連線中…", "Connecting…"), "");
+  ws.onopen = () => { lastRecv = Date.now(); setConn(L("已連線", "Connected"), "ok"); if (wantLogin) doLogin(); };
   ws.onmessage = ev => { lastRecv = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
   ws.onclose = () => {
-    setConn("連線中斷", "bad");
+    setConn(L("連線中斷", "Disconnected"), "bad");
     ws = null;
-    if (loggedIn) showOverlay("連線中斷，重新連線中…（Server 會保留你的座位 30 秒）");
+    if (loggedIn) showOverlay(L("連線中斷，重新連線中…（Server 會保留你的座位 30 秒）", "Connection lost, reconnecting… (the server keeps your seat for 30 s)"));
     setTimeout(connect, 1500);
   };
   ws.onerror = () => {};
@@ -316,16 +394,16 @@ function hideOverlay() { $("overlay").classList.add("hidden"); }
 function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
 function cmd(c, extra) {
   return new Promise(res => {
-    if (!send(Object.assign({cmd: c}, extra || {}))) return res({ok: false, msg: "尚未連線"});
+    if (!send(Object.assign({cmd: c}, extra || {}))) return res({ok: false, msg: L("尚未連線", "Not connected")});
     (pending[c] = pending[c] || []).push(res);
-    setTimeout(() => { const q = pending[c]; const i = q ? q.indexOf(res) : -1; if (i >= 0) { q.splice(i, 1); res({ok: false, msg: "Server 沒有回應"}); } }, 6000);
+    setTimeout(() => { const q = pending[c]; const i = q ? q.indexOf(res) : -1; if (i >= 0) { q.splice(i, 1); res({ok: false, msg: L("Server 沒有回應", "No response from server")}); } }, 6000);
   });
 }
 setInterval(() => {                       // 心跳：每 5 秒 PING，同時量 RTT；15 秒沒收到任何資料就視為斷線
   if (!ws || ws.readyState !== 1) return;
   if (Date.now() - lastRecv > 15000) { try { ws.close(); } catch (e) {} return; }
   pingAt = performance.now();
-  cmd("PING").then(r => { if (r.ok) { rtt = Math.round(performance.now() - pingAt); if ($("conn").classList.contains("ok")) setConn("已連線", "ok"); } });
+  cmd("PING").then(r => { if (r.ok) { rtt = Math.round(performance.now() - pingAt); if ($("conn").classList.contains("ok")) setConn(L("已連線", "Connected"), "ok"); } });
 }, 5000);
 
 function onMsg(m) {
@@ -342,7 +420,7 @@ function onMsg(m) {
 }
 
 /* ---------------- 登入 ---------------- */
-function randName() { return (rnd(ADJ) + rnd(NOUN)).slice(0, 12); }
+function randName() { return (lang === "en" ? rnd(ADJ_EN) + rnd(NOUN_EN) : rnd(ADJ) + rnd(NOUN)).slice(0, 12); }
 function doLogin() {
   const t = tokens()[myName];
   const msg = {name: myName}; if (t) msg.token = t;
@@ -350,18 +428,18 @@ function doLogin() {
   (pending.LOGIN = pending.LOGIN || []).push(() => {});
 }
 function onLogin(m) {
-  if (!m.ok) { $("loginErr").textContent = m.msg || m.code; wantLogin = false; if (!loggedIn) show("login"); return; }
+  if (!m.ok) { $("loginErr").textContent = errText(m); wantLogin = false; if (!loggedIn) show("login"); return; }
   loggedIn = true; wantLogin = true; myToken = m.token; saveToken(m.name, m.token);
   myName = m.name; $("who").textContent = "👤 " + myName; $("loginErr").textContent = "";
   hideOverlay();
-  if (m.stats) $("myStats").textContent = `你的戰績：${m.stats.games} 場、${m.stats.wins} 勝、命中率 ${m.stats.accuracy}%`;
-  if (m.resumed) toast("已重新連線，回到原本的對局", true);
+  if (m.stats) { myStats = m.stats; $("myStats").textContent = statsText(m.stats); }
+  if (m.resumed) toast(L("已重新連線，回到原本的對局", "Reconnected — back in your game"), true);
   refreshLeaderboard();
 }
 $("btnRand").onclick = () => { $("nameIn").value = randName(); };
 $("btnLogin").onclick = () => {
   const n = $("nameIn").value.trim();
-  if (!n) { $("loginErr").textContent = "請輸入暱稱"; return; }
+  if (!n) { $("loginErr").textContent = L("請輸入暱稱", "Please enter a nickname"); return; }
   myName = n; wantLogin = true; $("loginErr").textContent = "";
   if (ws && ws.readyState === 1) doLogin(); else connect();
 };
@@ -374,7 +452,8 @@ function toast(txt, info) {
   const t = $("toast"); t.textContent = txt; t.className = "show" + (info ? " info" : "");
   clearTimeout(toast.h); toast.h = setTimeout(() => t.className = info ? "info" : "", 2600);
 }
-function err(r) { if (r && !r.ok) toast(r.msg || r.code || "操作失敗"); return r; }
+function err(r) { if (r && !r.ok) toast(errText(r)); return r; }
+const statsText = s => L(`你的戰績：${s.games} 場、${s.wins} 勝、命中率 ${s.accuracy}%`, `Your record: ${s.games} games, ${s.wins} wins, ${s.accuracy}% accuracy`);
 
 function render() {
   if (!loggedIn) { show("login"); return; }
@@ -385,18 +464,18 @@ function render() {
 /* ---------------- 大廳 ---------------- */
 function renderLobby() {
   const rooms = (LOBBY && LOBBY.rooms) || [];
-  $("matchTip").textContent = matching ? "配對中，等待其他玩家…（再按一次「快速配對」可以取消）" : (LOBBY ? `目前 ${LOBBY.online} 人在線` : "");
-  $("btnMatch").textContent = matching ? "取消配對" : "快速配對";
+  $("matchTip").textContent = matching ? L("配對中，等待其他玩家…（再按一次可以取消）", "Matching… waiting for another player (click again to cancel)") : (LOBBY ? L(`目前 ${LOBBY.online} 人在線`, `${LOBBY.online} online`) : "");
+  $("btnMatch").textContent = matching ? L("取消配對", "Cancel") : L("快速配對", "Quick match");
   const el = $("roomList"); el.innerHTML = "";
-  if (!rooms.length) el.innerHTML = '<div class="muted">目前沒有房間，建立一個吧。</div>';
+  if (!rooms.length) el.innerHTML = `<div class="muted">${L("目前沒有房間，建立一個吧。", "No rooms yet — create one.")}</div>`;
   for (const r of rooms) {
     const d = document.createElement("div"); d.className = "roomitem";
     const joinable = r.phase === "WAITING" && r.players.length < r.capacity;
-    const phase = {WAITING: "等待中", PLACING: "佈陣中", BATTLE: "交戰中", OVER: "已結束"}[r.phase];
-    d.innerHTML = `<b>${r.code}</b><span class="tag ${r.mode === "2v2" ? "t2" : ""}">${r.mode === "2v2" ? "2v2" : "混戰"}</span><span class="tag ${r.rules === "special" ? "t2" : ""}">${r.rules === "special" ? "特殊" : "一般"}</span>` +
-      `<span style="flex:1">${esc(r.owner)} 等 ${r.players.length}/${r.capacity} 人 <span class="muted">· ${phase}${r.spectators ? " · " + r.spectators + " 人觀戰" : ""}</span></span>`;
-    const j = document.createElement("button"); j.textContent = "加入"; j.disabled = !joinable; j.onclick = () => cmd("JOIN", {code: r.code}).then(err);
-    const w = document.createElement("button"); w.textContent = "觀戰"; w.onclick = () => cmd("JOIN", {code: r.code, spectate: true}).then(err);
+    const phase = L({WAITING: "等待中", PLACING: "佈陣中", BATTLE: "交戰中", OVER: "已結束"}, {WAITING: "waiting", PLACING: "placing", BATTLE: "in battle", OVER: "finished"})[r.phase];
+    d.innerHTML = `<b>${r.code}</b><span class="tag ${r.mode === "2v2" ? "t2" : ""}">${r.mode === "2v2" ? "2v2" : L("混戰", "FFA")}</span><span class="tag ${r.rules === "special" ? "t2" : ""}">${r.rules === "special" ? L("特殊", "Special") : L("一般", "Normal")}</span>` +
+      `<span style="flex:1">${esc(r.owner)} · ${r.players.length}/${r.capacity} <span class="muted">· ${phase}${r.spectators ? " · " + L(r.spectators + " 人觀戰", r.spectators + " watching") : ""}</span></span>`;
+    const j = document.createElement("button"); j.textContent = L("加入", "Join"); j.disabled = !joinable; j.onclick = () => cmd("JOIN", {code: r.code}).then(err);
+    const w = document.createElement("button"); w.textContent = L("觀戰", "Watch"); w.onclick = () => cmd("JOIN", {code: r.code, spectate: true}).then(err);
     d.append(j, w); el.append(d);
   }
 }
@@ -405,7 +484,7 @@ $("btnMatch").onclick = () => { if (matching) cmd("LEAVE").then(err); else cmd("
 $("btnJoin").onclick = () => cmd("JOIN", {code: $("codeIn").value.trim()}).then(err);
 $("btnWatch").onclick = () => cmd("JOIN", {code: $("codeIn").value.trim(), spectate: true}).then(err);
 function refreshLeaderboard() {
-  if (loggedIn) cmd("LEADERBOARD").then(r => { if (r.ok && r.mine) $("myStats").textContent = `你的戰績：${r.mine.games} 場、${r.mine.wins} 勝、命中率 ${r.mine.accuracy}%`; });
+  if (loggedIn) cmd("LEADERBOARD").then(r => { if (r.ok && r.mine) { myStats = r.mine; $("myStats").textContent = statsText(r.mine); } });
   fetch("/api/leaderboard").then(r => r.json()).then(d => {
     const b = $("lbBody"); b.innerHTML = "";
     $("lbEmpty").classList.toggle("hidden", d.rows.length > 0);
@@ -473,16 +552,16 @@ function drawBoard(el, cfg, small) {
 function board(name) { return S && S.boards.find(b => b.name === name); }
 function amPlayer() { return S && S.role === "player"; }
 function colorOf(name) { const b = board(name); return (b && b.color) || "#9db4c6"; }
-function teamTxt(b) { return S.mode === "2v2" && b.team != null ? `（${b.team + 1} 隊）` : ""; }
+function teamTxt(b) { return S.mode === "2v2" && b.team != null ? L(`（${b.team + 1} 隊）`, ` (Team ${b.team + 1})`) : ""; }
 
 function renderRoom() {
   const st = S, ph = st.phase;
   $("roomCode").textContent = st.code;
-  $("modeTag").textContent = st.mode === "2v2" ? "2v2 組隊" : "混戰"; $("modeTag").className = "tag " + (st.mode === "2v2" ? "t2" : "");
-  $("phaseTxt").textContent = {WAITING: "等待玩家", PLACING: "佈陣", BATTLE: "交戰中", OVER: "對局結束"}[ph] + (st.role === "spectator" ? " · 你在觀戰" : "");
+  $("modeTag").textContent = st.mode === "2v2" ? L("2v2 組隊", "2v2 teams") : L("混戰", "Free-for-all"); $("modeTag").className = "tag " + (st.mode === "2v2" ? "t2" : "");
+  $("phaseTxt").textContent = L({WAITING: "等待玩家", PLACING: "佈陣", BATTLE: "交戰中", OVER: "對局結束"}, {WAITING: "Waiting", PLACING: "Placing ships", BATTLE: "Battle", OVER: "Game over"})[ph] + (st.role === "spectator" ? L(" · 你在觀戰", " · spectating") : "");
   $("btnSurrender").classList.toggle("hidden", !(amPlayer() && ph === "BATTLE" && st.me && st.me.alive));
   $("btnCover").classList.toggle("hidden", !(amPlayer() && (ph === "BATTLE")));
-  $("btnCover").textContent = cover ? "顯示我的船" : "遮住我的船";
+  $("btnCover").textContent = cover ? L("顯示我的船", "Show my ships") : L("遮住我的船", "Hide my ships");
   $("waitPane").classList.toggle("hidden", ph !== "WAITING");
   $("battlePane").classList.toggle("hidden", ph === "WAITING");
   if (prevPhase !== ph) {
@@ -500,8 +579,9 @@ function renderRoom() {
 }
 
 function rulesText(s) {
-  if (!s || s.rules === "normal") return "一般模式";
-  return `特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${s.items.radar}／十字 ${s.items.cross}`;
+  if (!s || s.rules === "normal") return L("一般模式", "Normal mode");
+  return L(`特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${s.items.radar}／十字 ${s.items.cross}`,
+           `Special · ${s.chain ? "hit = fire again" : "one shot per turn"} · radar ${s.items.radar} / cross ${s.items.cross}`);
 }
 function renderSettings() {
   const st = S, s = st.settings || {rules: "normal", chain: true, items: {radar: 0, cross: 0}};
@@ -510,10 +590,10 @@ function renderSettings() {
   $("setCard").classList.toggle("hidden", !show);
   if (!show) return;
   const owner = st.owner === st.you && amPlayer();
-  const sig = JSON.stringify([s, owner, st.phase]);
+  const sig = JSON.stringify([s, owner, st.phase, lang]);
   if ($("setCard").dataset.sig === sig) return;          // 沒變就不重畫（避免按鈕閃動）
   $("setCard").dataset.sig = sig;
-  $("setWho").textContent = owner ? "（你是房主，開戰前都可以修改）" : `（由房主 ${st.owner} 決定）`;
+  $("setWho").textContent = owner ? L("（你是房主，開戰前都可以修改）", "(you are the host — editable until the battle starts)") : L(`（由房主 ${st.owner} 決定）`, `(set by host ${st.owner})`);
   const set = o => cmd("SETTINGS", o).then(err);
   const seg = (el, opts, cur, key) => {
     el.innerHTML = "";
@@ -522,9 +602,9 @@ function renderSettings() {
       b.disabled = !owner; b.onclick = () => { if (cur !== v) set({[key]: v}); }; el.append(b);
     }
   };
-  seg($("segRules"), [["normal", "一般模式"], ["special", "特殊模式"]], s.rules, "rules");
+  seg($("segRules"), [["normal", L("一般模式", "Normal")], ["special", L("特殊模式", "Special")]], s.rules, "rules");
   $("specialRows").classList.toggle("hidden", s.rules !== "special");
-  seg($("segChain"), [[false, "輪流攻擊"], [true, "命中連續攻擊"]], s.chain, "chain");
+  seg($("segChain"), [[false, L("輪流攻擊", "One shot per turn")], [true, L("命中連續攻擊", "Hit = fire again")]], s.chain, "chain");
   const step = (el, k) => {
     const n = s.items[k]; el.innerHTML = "";
     const minus = document.createElement("button"); minus.textContent = "−"; minus.disabled = !owner || n <= 0; minus.onclick = () => set({[k]: n - 1});
@@ -534,9 +614,9 @@ function renderSettings() {
   };
   step($("stRadar"), "radar"); step($("stCross"), "cross");
   $("setHelp").textContent = s.rules === "normal"
-    ? "一般模式：沒有道具，命中可以繼續開火，沒中就換下一位。"
-    : (s.chain ? "命中可以繼續開火，沒中才換人。" : "每人每回合只能攻擊一次，不論有沒有命中都換人。")
-      + "雷達：回報一格周圍 3×3 內還有幾格船（用掉回合）。十字砲彈：中心加上下左右 5 格齊發。";
+    ? L("一般模式：沒有道具，命中可以繼續開火，沒中就換下一位。", "Normal: no items. A hit lets you fire again; a miss passes the turn.")
+    : (s.chain ? L("命中可以繼續開火，沒中才換人。", "A hit lets you fire again; a miss passes the turn. ") : L("每人每回合只能攻擊一次，不論有沒有命中都換人。", "One attack per turn, hit or miss. "))
+      + L("雷達：回報一格周圍 3×3 內還有幾格船（用掉回合）。十字砲彈：中心加上下左右 5 格齊發。", "Radar: reports how many ship cells remain in a 3×3 area (uses your turn). Cross shot: hits the center plus 4 neighbors at once.");
 }
 
 function renderWaiting() {
@@ -544,16 +624,16 @@ function renderWaiting() {
   for (const b of st.boards) {
     const d = div("pcard" + (b.online ? "" : " off"), "");
     d.innerHTML = `<span class="cdot" style="background:${b.color}"></span><b style="color:${b.color}">${esc(b.name)}</b>` +
-      `${b.name === st.owner ? ' <span class="tag t2">房主</span>' : ""}${b.bot ? ' <span class="tag">機器人</span>' : ""}${b.name === st.you ? ' <span class="tag live">你</span>' : ""}`;
+      `${b.name === st.owner ? ` <span class="tag t2">${L("房主", "host")}</span>` : ""}${b.bot ? ` <span class="tag">${L("機器人", "bot")}</span>` : ""}${b.name === st.you ? ` <span class="tag live">${L("你", "you")}</span>` : ""}`;
     pl.append(d);
   }
-  for (let i = st.boards.length; i < st.capacity; i++) { const d = div("pcard off", ""); d.innerHTML = '<span class="muted">等待玩家加入…</span>'; pl.append(d); }
+  for (let i = st.boards.length; i < st.capacity; i++) { const d = div("pcard off", ""); d.innerHTML = `<span class="muted">${L("等待玩家加入…", "Waiting for a player…")}</span>`; pl.append(d); }
   const need = st.mode === "2v2" ? 4 : 2, owner = st.owner === st.you;
   $("btnStart").classList.toggle("hidden", !owner); $("btnBot").classList.toggle("hidden", !owner);
   $("btnStart").disabled = st.boards.length < need; $("btnBot").disabled = st.boards.length >= st.capacity;
-  $("btnStart").textContent = `開始遊戲（${st.boards.length}/${need}${st.mode === "2v2" ? "" : " 人起"}）`;
-  $("waitHelp").textContent = owner ? (st.mode === "2v2" ? "2v2 需要 4 人：分兩隊、隊友不會互打，先把對手隊伍全部擊沉的一隊獲勝。人不夠可以加機器人。"
-    : `滿 ${need} 人就可以由房主開始；沒坐滿也能開。把房號 ${st.code} 告訴朋友。`) : "等房主按下開始。";
+  $("btnStart").textContent = L(`開始遊戲（${st.boards.length}/${need}${st.mode === "2v2" ? "" : " 人起"}）`, `Start (${st.boards.length}/${need}${st.mode === "2v2" ? "" : " min"})`);
+  $("waitHelp").textContent = owner ? (st.mode === "2v2" ? L("2v2 需要 4 人：分兩隊、隊友不會互打，先把對手隊伍全部擊沉的一隊獲勝。人不夠可以加機器人。", "2v2 needs 4 players in two teams; teammates never attack each other. Sink the whole enemy team to win. Add bots if you're short.")
+    : L(`滿 ${need} 人就可以由房主開始；沒坐滿也能開。把房號 ${st.code} 告訴朋友。`, `The host can start with ${need}+ players. Share room code ${st.code} with friends.`)) : L("等房主按下開始。", "Waiting for the host to start.");
   renderColors($("colorsW"));
   const spectating = st.role === "spectator";
   $("colorsW").classList.toggle("hidden", spectating);
@@ -564,11 +644,11 @@ function renderColors(el) {
   const taken = new Set(st.boards.filter(b => b.name !== st.you).map(b => b.color));
   for (const c of COLORS) {
     const b = document.createElement("button"); b.className = "cbtn" + (me && me.color === c ? " mine" : "") + (taken.has(c) ? " taken" : "") + (locked ? " lock" : "");
-    b.style.background = c; b.title = taken.has(c) ? "已被使用" : c;
+    b.style.background = c; b.title = taken.has(c) ? L("已被使用", "taken") : c;
     b.onclick = () => { if (!locked && !taken.has(c)) cmd("COLOR", {color: c}).then(err); };
     el.append(b);
   }
-  if (locked) { const s = document.createElement("span"); s.className = "muted"; s.textContent = "已鎖定"; el.append(s); }
+  if (locked) { const s = document.createElement("span"); s.className = "muted"; s.textContent = L("已鎖定", "locked"); el.append(s); }
 }
 
 /* ---- 交戰／佈陣主畫面 ---- */
@@ -585,18 +665,19 @@ function renderBattle() {
   const myTurn = mine && ph === "BATTLE" && st.turn === st.you && !st.paused;
   // 橫幅
   const bn = $("banner"); let cls = "banner", html = "";
-  if (ph === "PLACING") { html = mine ? "" : "玩家佈陣中…"; }
+  if (ph === "PLACING") { html = mine ? "" : L("玩家佈陣中…", "Players are placing ships…"); }
   else if (ph === "BATTLE") {
-    if (st.paused) html = "有玩家斷線，暫停計時，等待重連…";
-    else if (myTurn) { cls += " mine"; html = `輪到你！這回合攻擊 <span style="color:${colorOf(st.my_target)}">${esc(st.my_target || "")}</span>`; }
-    else if (st.turn_target === st.you) { cls += " aim"; html = `${esc(st.turn)} 正在瞄準你！`; }
-    else html = `${esc(st.turn)} 正在攻擊 ${esc(st.turn_target || "-")}`;
+    if (st.paused) html = L("有玩家斷線，暫停計時，等待重連…", "A player disconnected — paused, waiting to reconnect…");
+    else if (myTurn) { cls += " mine"; html = L("輪到你！這回合攻擊 ", "Your turn! Attack ") + `<span style="color:${colorOf(st.my_target)}">${esc(st.my_target || "")}</span>`; }
+    else if (st.turn_target === st.you) { cls += " aim"; html = L(`${esc(st.turn)} 正在瞄準你！`, `${esc(st.turn)} is aiming at you!`); }
+    else html = L(`${esc(st.turn)} 正在攻擊 ${esc(st.turn_target || "-")}`, `${esc(st.turn)} is attacking ${esc(st.turn_target || "-")}`);
     html += `<span class="sp"></span><span class="timer" id="timer"></span>`;
   } else if (ph === "OVER") {
     cls += " over";
     const won = st.winners && st.winners.includes(st.you);
-    html = `${won ? "你贏了！" : "對局結束"}　勝方：${esc(st.winner || "無")}<span class="muted" style="font-weight:400">（${esc(st.reason || "")}）</span><span class="sp"></span>`;
-    if (mine) html += `<button class="go" id="btnRematch">再來一局${st.rematch.length ? `（${st.rematch.length}/${st.boards.filter(x => x.online && !x.left).length}）` : ""}</button>`;
+    html = L(`${won ? "你贏了！" : "對局結束"}　勝方：${esc(st.winner || "無")}<span class="muted" style="font-weight:400">（${esc(st.reason || "")}）</span>`,
+             `${won ? "You win!" : "Game over"} — winner: ${esc((st.winners || []).join(" & ") || "none")}`) + `<span class="sp"></span>`;
+    if (mine) html += `<button class="go" id="btnRematch">${L("再來一局", "Rematch")}${st.rematch.length ? `（${st.rematch.length}/${st.boards.filter(x => x.online && !x.left).length}）` : ""}</button>`;
   }
   bn.className = cls; bn.innerHTML = html;
   if ($("btnRematch")) $("btnRematch").onclick = () => cmd("REMATCH").then(err);
@@ -606,7 +687,7 @@ function renderBattle() {
     const sunkIds = new Set((b.sunk || []).map(s => s.id));
     for (const f of FLEET) {
       const c = div("shipchip" + (sunkIds.has(f.id) ? " dead" : ""), "");
-      c.innerHTML = Array(f.l).fill("<i></i>").join("") + `<span style="margin-left:4px">${f.n}</span>`; tray.append(c);
+      c.innerHTML = Array(f.l).fill("<i></i>").join("") + `<span style="margin-left:4px">${shipName(f)}</span>`; tray.append(c);
     }
   }
   // 大圖
@@ -627,7 +708,7 @@ function renderBattle() {
 
 function pickCell(x, y) {
   const b = board(S.my_target); if (!b) return;
-  if (b.incoming.some(a => a[0] === x && a[1] === y) && tool === "fire") { toast("這格已經打過了"); return; }
+  if (b.incoming.some(a => a[0] === x && a[1] === y) && tool === "fire") { toast(L("這格已經打過了", "Already fired at that cell")); return; }
   if (sel && sel.x === x && sel.y === y) return doAttack();      // 再點同一格 = 確認
   sel = {x, y}; renderBattle();
 }
@@ -642,44 +723,45 @@ function hoverPreview(x, y) {
 function renderTools(isTarget, myTurn, b) {
   const t = $("tools"), st = S, h = $("toolHelp"); t.innerHTML = ""; h.textContent = "";
   if (st.phase !== "BATTLE" || !amPlayer() || !st.me || !st.me.alive) {
-    if (amPlayer() && st.phase === "BATTLE") h.textContent = "你已被淘汰，可以繼續看戰況。";
+    if (amPlayer() && st.phase === "BATTLE") h.textContent = L("你已被淘汰，可以繼續看戰況。", "You've been eliminated — you can keep watching.");
     return;
   }
   const items = st.me.items || {};
   const mk = (id, label, n) => {
-    const x = document.createElement("button"); x.textContent = label + (n != null ? `（剩 ${n}）` : "");
+    const x = document.createElement("button"); x.textContent = label + (n != null ? L(`（剩 ${n}）`, ` (${n} left)`) : "");
     x.className = tool === id ? "on" : ""; x.disabled = !myTurn || (n != null && n <= 0);
     x.onclick = () => { tool = (tool === id && id !== "fire") ? "fire" : id; renderBattle(); }; return x;
   };
   const special = st.settings && st.settings.rules === "special";
-  if (special) t.append(mk("fire", "單發砲擊"), mk("radar", "雷達掃描", items.radar), mk("cross", "十字砲彈", items.cross));
+  if (special) t.append(mk("fire", L("單發砲擊", "Single shot")), mk("radar", L("雷達掃描", "Radar"), items.radar), mk("cross", L("十字砲彈", "Cross shot"), items.cross));
   const go = document.createElement("button"); go.className = "primary";
-  go.textContent = sel ? `${tool === "radar" ? "掃描" : "開火"} ${coord(sel.x, sel.y)}` : "先點一格";
+  go.textContent = sel ? `${tool === "radar" ? L("掃描", "Scan") : L("開火", "Fire")} ${coord(sel.x, sel.y)}` : L("先點一格", "Pick a cell");
   go.disabled = !myTurn || !sel; go.onclick = doAttack; t.append(go);
-  if (!isTarget) h.textContent = `這不是你的目標，要攻擊請點上方 ${st.my_target || ""} 的縮圖`;
-  else if (!myTurn) h.textContent = "還沒輪到你。點一格先瞄準，輪到你時再開火。";
-  else h.textContent = {fire: "點一格選取目標，再按「開火」（或再點一次同一格）。", radar: "雷達：回報該格周圍 3×3 範圍內還有幾格船，用掉這回合。", cross: "十字砲彈：中心加上下左右共 5 格同時開火。"}[tool]
-    + (st.settings && st.settings.rules === "special" && !st.settings.chain ? "（輪流攻擊：每回合只打一次）" : "");
+  if (!isTarget) h.textContent = L(`這不是你的目標，要攻擊請點 ${st.my_target || ""} 的縮圖`, `This isn't your target — click ${st.my_target || ""}'s thumbnail to attack`);
+  else if (!myTurn) h.textContent = L("還沒輪到你。點一格先瞄準，輪到你時再開火。", "Not your turn yet. Pick a cell now and fire when it's your turn.");
+  else h.textContent = L({fire: "點一格選取目標，再按「開火」（或再點一次同一格）。", radar: "雷達：回報該格周圍 3×3 範圍內還有幾格船，用掉這回合。", cross: "十字砲彈：中心加上下左右共 5 格同時開火。"},
+                         {fire: "Pick a cell, then press Fire (or click it again).", radar: "Radar: reports remaining ship cells in a 3×3 area. Uses your turn.", cross: "Cross shot: fires at the center plus 4 neighbors."})[tool]
+    + (st.settings && st.settings.rules === "special" && !st.settings.chain ? L("（輪流攻擊：每回合只打一次）", " (one shot per turn)") : "");
 }
 function doAttack() {
   if (!sel) return;
   const c = {fire: "FIRE", radar: "RADAR", cross: "CROSS"}[tool], t = tool, p = sel;
   cmd(c, {target: S.my_target, x: p.x, y: p.y}).then(r => {
-    if (!r.ok) { toast(r.msg || r.code); return; }
+    if (!r.ok) { toast(errText(r)); return; }
     sel = null; tool = "fire";
-    if (t === "radar") toast(`雷達：${r.at} 周圍還有 ${r.count} 格船`, true);
+    if (t === "radar") toast(L(`雷達：${r.at} 周圍還有 ${r.count} 格船`, `Radar: ${r.count} ship cell(s) around ${r.at}`), true);
   });
 }
 
 /* ---- 佈陣 ---- */
 function renderPlacing() {
   const st = S, big = $("bigBoard"), tray = $("tray"), tools = $("tools");
-  $("banner").className = "banner"; $("banner").textContent = st.me && st.me.ready ? "佈陣完成，等待其他玩家…" : "佈陣：選一艘船，再點棋盤放下（可旋轉）。船的位置只會送到 Server，對手看不到。";
+  $("banner").className = "banner"; $("banner").textContent = st.me && st.me.ready ? L("佈陣完成，等待其他玩家…", "Ready — waiting for the others…") : L("佈陣：選一艘船，再點棋盤放下（可旋轉）。船的位置只會送到 Server，對手看不到。", "Place your fleet: pick a ship, then click the board (rotate if needed). Only the server sees your ships.");
   tray.innerHTML = "";
   for (const f of FLEET) {
     const placed = place.ships[f.id];
     const c = div("shipchip " + (place.pick === f.id ? "sel" : placed ? "placed" : "pick"), "");
-    c.innerHTML = Array(f.l).fill("<i></i>").join("") + `<span style="margin-left:4px">${f.n}</span>`;
+    c.innerHTML = Array(f.l).fill("<i></i>").join("") + `<span style="margin-left:4px">${shipName(f)}</span>`;
     c.onclick = () => { if (place.ready) return; if (placed) delete place.ships[f.id]; place.pick = f.id; renderPlacing(); };
     tray.append(c);
   }
@@ -701,12 +783,12 @@ function renderPlacing() {
   drawBoard(big, cfg, false);
   tools.innerHTML = "";
   const mk = (txt, fn, cls, dis) => { const b = document.createElement("button"); b.textContent = txt; if (cls) b.className = cls; b.disabled = !!dis; b.onclick = fn; tools.append(b); };
-  mk(`旋轉（目前${place.dir === "H" ? "橫" : "直"}）`, () => { place.dir = place.dir === "H" ? "V" : "H"; renderPlacing(); }, "", place.ready);
-  mk("隨機佈陣", () => { place.ships = {}; for (const s of randomFleet()) place.ships[s.id] = {x: s.x, y: s.y, dir: s.dir}; place.pick = null; renderPlacing(); }, "", place.ready);
-  mk("清除", () => { place.ships = {}; place.pick = FLEET[0].id; renderPlacing(); }, "", place.ready);
+  mk(L(`旋轉（目前${place.dir === "H" ? "橫" : "直"}）`, `Rotate (${place.dir === "H" ? "horizontal" : "vertical"})`), () => { place.dir = place.dir === "H" ? "V" : "H"; renderPlacing(); }, "", place.ready);
+  mk(L("隨機佈陣", "Random"), () => { place.ships = {}; for (const s of randomFleet()) place.ships[s.id] = {x: s.x, y: s.y, dir: s.dir}; place.pick = null; renderPlacing(); }, "", place.ready);
+  mk(L("清除", "Clear"), () => { place.ships = {}; place.pick = FLEET[0].id; renderPlacing(); }, "", place.ready);
   const ready = Object.keys(place.ships).length === FLEET.length;
-  mk(place.ready ? "已準備完成" : "準備完成", submitPlace, "go", place.ready || !ready);
-  $("toolHelp").textContent = ready ? "五艘都放好了，按「準備完成」。" : "點下方船名可以重新拿起那艘船。";
+  mk(place.ready ? L("已準備完成", "Ready ✓") : L("準備完成", "Ready"), submitPlace, "go", place.ready || !ready);
+  $("toolHelp").textContent = ready ? L("五艘都放好了，按「準備完成」。", "All five ships placed — press Ready.") : L("點上方船名可以重新拿起那艘船。", "Click a ship name above to pick it up again.");
 }
 function cellsOf(id, s) { const f = FLEET.find(q => q.id === id); return Array.from({length: f.l}, (_, i) => s.dir === "H" ? [s.x + i, s.y] : [s.x, s.y + i]); }
 function placeAt(x, y) {
@@ -719,7 +801,7 @@ function placeAt(x, y) {
   const f = FLEET.find(q => q.id === place.pick);
   const px = Math.min(x, place.dir === "H" ? SIZE - f.l : SIZE - 1), py = Math.min(y, place.dir === "V" ? SIZE - f.l : SIZE - 1);
   const cs = cellsOf(place.pick, {x: px, y: py, dir: place.dir});
-  if (cs.some(([cx, cy]) => occ.has(key(cx, cy)))) { toast("船不能重疊"); return; }
+  if (cs.some(([cx, cy]) => occ.has(key(cx, cy)))) { toast(L("船不能重疊", "Ships can't overlap")); return; }
   place.ships[place.pick] = {x: px, y: py, dir: place.dir};
   const next = FLEET.find(q => !place.ships[q.id]); place.pick = next ? next.id : null;
   renderPlacing();
@@ -741,7 +823,7 @@ function randomFleet() {
 }
 function submitPlace() {
   const ships = Object.entries(place.ships).map(([id, s]) => ({id, x: s.x, y: s.y, dir: s.dir}));
-  cmd("PLACE", {ships}).then(r => { if (r.ok) { place.ready = true; render(); } else toast(r.msg || r.code); });
+  cmd("PLACE", {ships}).then(r => { if (r.ok) { place.ready = true; render(); } else toast(errText(r)); });
 }
 
 /* ---- 縮圖 ---- */
@@ -758,7 +840,7 @@ function renderThumbs() {
     }
     const isMe = b.name === st.you;
     t.className = "thumb" + (b.name === viewName ? " view" : "") + (isMe ? " me" : "") + (!b.alive ? " dead" : "");
-    t._nm.innerHTML = `<span class="cdot" style="background:${b.color}"></span><span>${esc(b.name)}${isMe ? "（你）" : ""}${teamTxt(b)}</span><span class="muted">${b.alive ? b.ships_left + " 艘" : "淘汰"}${!b.online && b.alive ? " · 離線" : ""}</span>`;
+    t._nm.innerHTML = `<span class="cdot" style="background:${b.color}"></span><span>${esc(b.name)}${isMe ? L("（你）", " (you)") : ""}${teamTxt(b)}</span><span class="muted">${b.alive ? L(b.ships_left + " 艘", b.ships_left + " ships") : L("淘汰", "out")}${!b.online && b.alive ? L(" · 離線", " · offline") : ""}</span>`;
     const cfg = {inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
     if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover && st.phase === "BATTLE"; }
     if (b.reveal) cfg.reveal = b.reveal;
@@ -787,21 +869,36 @@ function onEvent(m) {
     case "SHOT": {
       flashes[m.target + ":" + key(m.x, m.y)] = {t: Date.now(), result: m.result};
       flashes["t:" + m.target + ":" + key(m.x, m.y)] = {t: Date.now(), result: m.result};
-      const txt = m.result === "miss" ? "未命中" : m.result === "hit" ? "命中！" : `擊沉${m.ship}！`;
+      const txt = m.result === "miss" ? L("未命中", "miss") : m.result === "hit" ? L("命中！", "HIT!") : L(`擊沉${m.ship}！`, `sank the ${shipByZh(m.ship)}!`);
       logLine(`${nm(m.by)} → ${nm(m.target)} ${m.at} ${txt}`, m.result === "miss" ? "" : m.result === "hit" ? "warn" : "bad");
       if (m.result !== "miss") { const b = $("bigBoard"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
       setTimeout(() => { if (S) render(); }, 850);
       break;
     }
-    case "RADAR": logLine(m.msg, "good"); toast(m.msg, true); break;
-    case "CHAT": logLine(`${nm(m.from)}${m.role === "spectator" ? " <span class='muted'>(觀戰)</span>" : ""}：${esc(m.text)}`); break;
+    case "RADAR": { const t = L(m.msg, `Radar: ${m.count} ship cell(s) remain around ${m.at}`); logLine(esc(t), "good"); toast(t, true); break; }
+    case "CHAT": logLine(`${nm(m.from)}${m.role === "spectator" ? ` <span class='muted'>${L("(觀戰)", "(watching)")}</span>` : ""}：${esc(m.text)}`); break;
     case "EMOTE": floatEmote(m); break;
-    case "DRAW": logLine(esc(m.msg), "good"); break;
-    case "SETTINGS": logLine(esc(m.msg), "warn"); break;
-    case "MATCHED": logLine("人到齊了，開始佈陣", "good"); break;
-    case "ELIMINATED": case "TIMEOUT": case "OFFLINE": logLine(esc(m.msg), "bad"); break;
-    case "GAME_OVER": logLine(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, "good"); break;
-    default: if (m.msg) logLine(esc(m.msg), m.event === "AGAIN" ? "warn" : "");
+    case "DRAW": logLine(L(esc(m.msg), "Draw order: " + m.cycle.concat(m.cycle[0]).map(esc).join(" → ")), "good"); break;
+    case "SETTINGS": logLine(L(esc(m.msg), "Host settings: " + rulesText(m.settings)), "warn"); break;
+    case "MATCHED": logLine(L("人到齊了，開始佈陣", "Everyone's in — place your ships"), "good"); break;
+    case "ELIMINATED": logLine(L(esc(m.msg), `${nm(m.player)} was eliminated`), "bad"); break;
+    case "TIMEOUT": logLine(L(esc(m.msg), `${nm(m.player)} timed out — turn skipped`), "bad"); break;
+    case "OFFLINE": logLine(L(esc(m.msg), `${nm(m.player)} disconnected — waiting ${m.grace} s to reconnect`), "bad"); break;
+    case "GAME_OVER": logLine(L(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, `Game over — winner: ${esc((m.winners || []).join(" & ") || "none")}`), "good"); break;
+    default: if (m.msg) logLine(L(esc(m.msg), enEvent(m)), m.event === "AGAIN" ? "warn" : "");
+  }
+}
+function enEvent(m) {
+  const who = m.player ? nm(m.player) : (m.by ? nm(m.by) : "");
+  switch (m.event) {
+    case "AGAIN": return `${who} hit — fire again!`;
+    case "BATTLE_START": return `All fleets ready — battle! ${esc(m.first)} goes first`;
+    case "BACK": return `${who} reconnected`;
+    case "LEFT": return `${who} left`;
+    case "SPECTATOR": return `${who} is watching`;
+    case "REMATCH": return "Everyone agreed — rematch! Place your ships";
+    case "ITEM": return `${who} used ${m.item === "radar" ? "radar" : "a cross shot"} on ${nm(m.target)} at ${m.at}`;
+    default: return esc(m.msg);
   }
 }
 function floatEmote(m) {
@@ -811,8 +908,8 @@ function floatEmote(m) {
 }
 
 /* ---------------- 其他按鈕 ---------------- */
-$("btnLeave").onclick = () => { if (S && S.phase === "BATTLE" && amPlayer() && !confirm("對局進行中離開會被視為淘汰，確定嗎？")) return; cmd("LEAVE").then(err); $("log").innerHTML = ""; };
-$("btnSurrender").onclick = () => { if (confirm("確定投降嗎？")) cmd("SURRENDER").then(err); };
+$("btnLeave").onclick = () => { if (S && S.phase === "BATTLE" && amPlayer() && !confirm(L("對局進行中離開會被視為淘汰，確定嗎？", "Leaving mid-battle counts as elimination. Leave anyway?"))) return; cmd("LEAVE").then(err); $("log").innerHTML = ""; };
+$("btnSurrender").onclick = () => { if (confirm(L("確定投降嗎？", "Surrender?"))) cmd("SURRENDER").then(err); };
 $("btnCover").onclick = () => { cover = !cover; render(); };
 $("btnBot").onclick = () => cmd("ADD_BOT").then(err);
 $("btnStart").onclick = () => cmd("START").then(err);
@@ -840,8 +937,8 @@ function baseUrl() {
 }
 function openShare(room) {
   const url = baseUrl() + (room ? `?room=${room}` : "");
-  $("shareTitle").textContent = room ? `邀請加入房間 ${room}` : "分享遊戲網址";
-  $("shareSub").textContent = room ? "對方掃描後輸入暱稱，就會自動進入這個房間" : "對方掃描後就能開啟網頁版";
+  $("shareTitle").textContent = room ? L(`邀請加入房間 ${room}`, `Invite to room ${room}`) : L("分享遊戲網址", "Share the game");
+  $("shareSub").textContent = room ? L("對方掃描後輸入暱稱，就會自動進入這個房間", "After scanning and entering a nickname, they join this room automatically") : L("對方掃描後就能開啟網頁版", "Scan to open the web version");
   $("shareUrl").value = url;
   try { QR.draw($("qrCanvas"), url, 8); } catch (e) { toast(e.message); }
   $("shareBox").classList.remove("hidden");
@@ -853,7 +950,7 @@ async function copyText(t) {
 }
 $("btnShare").onclick = () => openShare(S && S.code);
 $("btnInvite").onclick = () => openShare(S && S.code);
-$("btnCopy").onclick = () => copyText($("shareUrl").value).then(ok => toast(ok ? "已複製網址" : "無法自動複製，請長按網址手動複製", ok));
+$("btnCopy").onclick = () => copyText($("shareUrl").value).then(ok => toast(ok ? L("已複製網址", "Link copied") : L("無法自動複製，請長按網址手動複製", "Couldn't copy automatically — long-press the link to copy"), ok));
 $("btnShareClose").onclick = () => $("shareBox").classList.add("hidden");
 $("shareBox").onclick = e => { if (e.target.id === "shareBox") $("shareBox").classList.add("hidden"); };
 function tryAutoJoin() {
@@ -862,10 +959,25 @@ function tryAutoJoin() {
   history.replaceState(null, "", location.pathname);
   cmd("JOIN", {code}).then(r => {
     if (r.ok) return;
-    if (r.code === "E_PHASE" || r.code === "E_ROOM_FULL") cmd("JOIN", {code, spectate: true}).then(x => toast(x.ok ? `房間 ${code} 已開打，改為觀戰` : (x.msg || x.code)));
-    else toast(r.msg || r.code);
+    if (r.code === "E_PHASE" || r.code === "E_ROOM_FULL") cmd("JOIN", {code, spectate: true}).then(x => toast(x.ok ? L(`房間 ${code} 已開打，改為觀戰`, `Room ${code} already started — watching instead`) : errText(x)));
+    else toast(errText(r));
   });
 }
+
+/* 語言／主題切換（記在瀏覽器） */
+let myStats = null;
+$("btnLang").onclick = () => {
+  lang = lang === "en" ? "zh" : "en"; store.set("bs_lang", lang);
+  applyStatic(); if ($("setCard")) $("setCard").dataset.sig = "";
+  if (myStats) $("myStats").textContent = statsText(myStats);
+  setConn($("conn").classList.contains("ok") ? L("已連線", "Connected") : $("conn").classList.contains("bad") ? L("連線中斷", "Disconnected") : L("連線中…", "Connecting…"),
+          $("conn").classList.contains("ok") ? "ok" : $("conn").classList.contains("bad") ? "bad" : "");
+  if ($("bigBoard")) $("bigBoard")._c = null;
+  $("emotes").dataset.ok = ""; $("emotes").innerHTML = "";
+  render();
+};
+$("btnTheme").onclick = () => { theme = theme === "light" ? "dark" : "light"; store.set("bs_theme", theme); applyStatic(); };
+applyStatic();
 
 /* 啟動 */
 show("login"); connect();
