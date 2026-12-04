@@ -454,6 +454,10 @@ class App:
             ips = srvmod.local_ips()
             web = f"　手機：http://{ips[0]}:{WEB_PORT}" if getattr(s, "web", None) else ""
             self.host_chip.config(text=f"★ 主機  {ips[0]}:{port}{web}")
+            if web:                                     # 點主機標籤：用瀏覽器打開網頁版（可以按「分享」給手機掃 QR Code）
+                import webbrowser
+                self.host_chip.config(cursor="hand2", text=self.host_chip.cget("text") + "　↗")
+                self.host_chip.bind("<Button-1>", lambda e: webbrowser.open(f"http://localhost:{WEB_PORT}/"))
             self.host_chip.pack(side="left", padx=14, pady=(6, 0))
         self.connect_to("127.0.0.1", self.hosting.port)
 
