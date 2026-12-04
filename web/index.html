@@ -516,7 +516,7 @@ function onMsg(m) {
   }
   if (m.event === "LOBBY") { LOBBY = m; matching = !!m.matching; }
   if (m.event === "STATE") { S = m; stateAt = Date.now(); render(); return; }
-  if (m.event === "LOBBY") { const back = S !== null; S = null; render(); if (back) refreshLeaderboard(); tryAutoJoin(); return; }
+  if (m.event === "LOBBY") { const back = S !== null; S = null; if (back) { $("banner").innerHTML = ""; $("winBox").classList.add("hidden"); $("bigBoard")._c = null; } render(); if (back) refreshLeaderboard(); tryAutoJoin(); return; }
   onEvent(m);
 }
 
@@ -715,6 +715,7 @@ function renderRoom() {
     prevPhase = ph;
   }
   renderSettings();
+  if (ph === "WAITING") { $("banner").className = "banner"; $("banner").innerHTML = ""; $("cannon").classList.add("hidden"); }   // 新房間：清掉上一局的回合橫幅與倒數
   if (ph === "WAITING") renderWaiting();
   else renderBattle();
   renderThumbs();
