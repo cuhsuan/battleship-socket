@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>海戰棋 BATTLESHIP</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#04101a;--panel:#0b1c2b;--panel2:#10283c;--line:#1b3b55;--text:#d7e6f2;--dim:#7e98ad;--teal:#2dd4bf;--amber:#fbbf24;--red:#ff6b5b;--blue:#38bdf8;--water:#123a57;--water2:#0f324d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 20% -10%,#0a2a40 0,transparent 60%),var(--bg)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:.55em 1em;border-radius:6px}
+button:hover:not(:disabled){border-color:var(--teal)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--amber);color:#1a1200;border-color:var(--amber);font-weight:700}
+button.go{background:var(--teal);color:#021a17;border-color:var(--teal);font-weight:700}
+button.warn{background:#3a1d1d;border-color:#7a2f2f;color:#ffb4aa}
+input[type=text]{font:inherit;background:#071722;border:1px solid var(--line);color:var(--text);padding:.55em .8em;border-radius:6px;min-width:0}
+input[type=text]:focus{outline:none;border-color:var(--teal)}
+.hidden{display:none!important}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:#06141f;position:sticky;top:0;z-index:5}
+header .logo{font-size:22px;font-weight:800;letter-spacing:2px}
+header .logo small{font-size:11px;color:var(--teal);letter-spacing:3px;margin-left:8px;font-family:ui-monospace,Consolas,monospace}
+header .sp{flex:1}
+.pill{font:12px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--dim);white-space:nowrap}
+.pill.ok{color:var(--teal);border-color:#14584f}.pill.bad{color:var(--red);border-color:#7a2f2f}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px}
+.pill.ok .dot{background:var(--teal)}.pill.bad .dot{background:var(--red)}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2,.card h3{margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--dim);font-size:13px}
+.err{color:var(--red);min-height:1.4em;font-size:14px}
+/* 登入 */
+#login .card{max-width:460px;margin:8vh auto 0}
+#login h1{margin:0 0 4px;font-size:34px;letter-spacing:4px}
+#login .sub{color:var(--teal);font:12px ui-monospace,Consolas,monospace;letter-spacing:3px;margin-bottom:18px}
+/* 大廳 */
+.lobbygrid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+@media(max-width:860px){.lobbygrid{grid-template-columns:1fr}}
+.rooms{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;margin-top:10px}
+.roomitem{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+@media(max-width:560px){.roomitem{flex-wrap:wrap}.roomitem span[style]{flex-basis:100%;order:3}}
+.roomitem b{font:700 18px ui-monospace,Consolas,monospace;color:var(--amber)}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.tag.t2{border-color:#7a5a14;color:var(--amber)}.tag.live{border-color:#14584f;color:var(--teal)}
+table.lb{width:100%;border-collapse:collapse;font-size:14px}
+table.lb th{color:var(--dim);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:4px 6px}
+table.lb td{padding:5px 6px;border-bottom:1px solid #12293b}
+table.lb tr.me td{background:#0f3340}
+/* 房間 */
+.roomgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+@media(max-width:900px){.roomgrid{grid-template-columns:1fr}}
+.topline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.code{font:700 20px ui-monospace,Consolas,monospace;color:var(--amber);background:#1d1a08;border:1px solid #5b4a10;border-radius:6px;padding:2px 10px}
+.banner{border-radius:8px;padding:10px 14px;margin-bottom:10px;font-weight:700;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.banner.mine{background:#0d3a35;border-color:var(--teal);color:#b8fff4}
+.banner.aim{background:#3a1d1d;border-color:#9a3a30;color:#ffb4aa}
+.banner.over{background:#3a2e0d;border-color:var(--amber);color:#ffe9a8}
+.banner .sp{flex:1}
+.timer{font:700 20px ui-monospace,Consolas,monospace;min-width:2.2em;text-align:right}
+.boardwrap{width:min(100%,560px);margin:0 auto}
+.board{display:grid;grid-template-columns:1.5em repeat(10,1fr);gap:2px;background:#0a2f48;padding:8px;border-radius:12px;border:1px solid #1f5f86;user-select:none;touch-action:manipulation}
+.board.small{grid-template-columns:repeat(10,1fr);gap:1px;padding:4px;border-radius:6px}
+.board .lab{display:flex;align-items:center;justify-content:center;color:#7fb4d6;font:600 12px ui-monospace,Consolas,monospace}
+.cell{aspect-ratio:1;background:var(--water);border-radius:3px;position:relative;cursor:default}
+.small .cell{border-radius:1px}
+.clickable .cell:not(.done){cursor:crosshair}
+.clickable .cell:not(.done):hover{background:#1c5680}
+.cell.ship{background:#6b7f92}.cell.reveal{background:#51606e}
+.cell.hitown{background:#7a3a2a}
+.cell.sunkship{background:#4a2a2a}
+.cell.miss::after,.cell.hit::after,.cell.sunk::after,.cell.hitown::after{content:"";position:absolute;inset:18%}
+.cell.miss{background:#16435f}
+.cell.miss::after{background:linear-gradient(45deg,transparent 42%,#a9c7dc 42%,#a9c7dc 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#a9c7dc 42%,#a9c7dc 58%,transparent 58%)}
+.cell.hit,.cell.hitown{background:#2a1810}
+.cell.hit::after,.cell.hitown::after{background:var(--amber);transform:rotate(45deg);inset:24%;border-radius:2px;box-shadow:0 0 8px var(--amber)}
+.cell.sunk{background:#3b1414}
+.cell.sunk::after{background:var(--red);transform:rotate(45deg);inset:24%;border-radius:2px}
+.cell.sel{outline:2px solid var(--teal);outline-offset:-2px;background:#1c5680}
+.cell.pv{background:#2a6a8f}
+.cell.radar{box-shadow:inset 0 0 0 1px #2dd4bf88;background-image:linear-gradient(#2dd4bf22,#2dd4bf22)}
+.cell.radar[data-count]::before{content:attr(data-count);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 14px ui-monospace,Consolas,monospace;color:var(--teal);z-index:2;text-shadow:0 0 4px #000}
+.cell.plc{background:#6b7f92}.cell.plcbad{background:#8a3a3a}
+.cell.pick{outline:2px dashed var(--amber);outline-offset:-2px}
+@keyframes boom{0%{transform:scale(1)}30%{transform:scale(1.5);background:#fff}100%{transform:scale(1)}}
+@keyframes splash{0%{box-shadow:0 0 0 0 #9fd6ff}100%{box-shadow:0 0 0 14px #9fd6ff00}}
+.cell.f-hit{animation:boom .6s ease-out;z-index:3}.cell.f-miss{animation:splash .7s ease-out}
+@keyframes shake{0%,100%{transform:none}25%{transform:translate(-4px,2px)}75%{transform:translate(4px,-2px)}}
+.board.shake{animation:shake .25s 2}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.tools button.on{background:var(--teal);color:#021a17;border-color:var(--teal);font-weight:700}
+.tray{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 0 10px}
+.shipchip{display:flex;align-items:center;gap:2px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);font-size:12px;cursor:default}
+.shipchip i{display:inline-block;width:9px;height:9px;background:#9db4c6;border-radius:2px}
+.shipchip.dead{opacity:.35;text-decoration:line-through}
+.shipchip.pick{border-color:var(--amber);color:var(--amber);cursor:pointer}
+.shipchip.placed{border-color:#14584f;color:var(--teal);cursor:pointer}
+.shipchip.sel{background:#3a2e0d;border-color:var(--amber);color:var(--amber)}
+.side{display:flex;flex-direction:column;gap:12px}
+.thumbs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.thumb{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:6px;cursor:pointer}
+.thumb.view{border-color:var(--teal)}
+.thumb.me{box-shadow:0 0 0 1px var(--red)}
+.thumb .nm{display:flex;align-items:center;gap:5px;font-size:12px;margin-bottom:4px;white-space:nowrap;overflow:hidden}
+.thumb .nm span{overflow:hidden;text-overflow:ellipsis}
+.thumb.dead{opacity:.5}
+.cdot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.log{height:220px;overflow:auto;background:#071722;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;line-height:1.6}
+.log .t{color:#4f6a80;margin-right:6px;font:11px ui-monospace,Consolas,monospace}
+.log .warn{color:var(--amber)}.log .bad{color:var(--red)}.log .good{color:var(--teal)}
+.chat{display:flex;gap:6px}.chat input{flex:1}
+.emotes{display:flex;gap:6px;flex-wrap:wrap}.emotes button{padding:.3em .55em;font-size:16px}
+.colors{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cbtn{width:28px;height:28px;border-radius:50%;border:3px solid transparent;padding:0;cursor:pointer}
+.cbtn.mine{border-color:#fff}.cbtn.taken{opacity:.25;cursor:not-allowed}.cbtn.lock{cursor:not-allowed}
+.plist{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.pcard{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.pcard.off{opacity:.5}
+.floatemo{position:fixed;bottom:12%;font-size:42px;pointer-events:none;animation:rise 2.2s ease-out forwards;z-index:30;text-align:center;text-shadow:0 2px 8px #000}
+.floatemo small{display:block;font-size:12px}
+@keyframes rise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-220px);opacity:0}}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#3a1d1d;border:1px solid #9a3a30;color:#ffd0c9;padding:10px 18px;border-radius:8px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.show{opacity:1}#toast.info{background:#0d3a35;border-color:var(--teal);color:#b8fff4}
+#overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;font-size:18px;text-align:center}
+.help{font-size:13px;color:var(--dim);line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">海戰棋<small>BATTLESHIP · WEB</small></div>
+  <div class="sp"></div>
+  <span class="pill" id="who"></span>
+  <span class="pill" id="conn"><span class="dot"></span><span id="connTxt">尚未連線</span></span>
+</header>
+<main>
+<!-- ======================== 登入 ======================== -->
+<section id="login" class="screen">
+  <div class="card">
+    <h1>海戰棋</h1>
+    <div class="sub">BATTLESHIP · TCP / WEBSOCKET</div>
+    <div class="muted" style="margin-bottom:6px">你的暱稱（1~12 個字）</div>
+    <div class="row">
+      <input type="text" id="nameIn" maxlength="12" autocomplete="off" style="flex:1">
+      <button id="btnRand">隨機</button>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="primary" id="btnLogin" style="flex:1">進入</button></div>
+    <div class="err" id="loginErr" style="margin-top:10px"></div>
+    <div class="help">瀏覽器會記住你的登入憑證（token）。同一個暱稱換裝置登入時會被擋下，請換一個暱稱。</div>
+  </div>
+</section>
+<!-- ======================== 大廳 ======================== -->
+<section id="lobby" class="screen hidden">
+  <div class="lobbygrid">
+    <div class="card">
+      <h2>大廳</h2>
+      <div class="row">
+        <button class="primary" id="btnCreate">建立房間（4 人上限）</button>
+        <label class="muted"><input type="checkbox" id="chk2v2"> 2v2 組隊（需 4 人，可加機器人）</label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnMatch">快速配對</button>
+        <input type="text" id="codeIn" placeholder="房號 4 碼" maxlength="4" inputmode="numeric" style="width:9em">
+        <button id="btnJoin">加入</button>
+        <button id="btnWatch">觀戰</button>
+      </div>
+      <div class="muted" id="matchTip" style="margin-top:8px"></div>
+      <h3 style="margin-top:16px">目前的房間</h3>
+      <div class="rooms" id="roomList"></div>
+    </div>
+    <div class="card">
+      <h2>排行榜</h2>
+      <div class="muted" id="myStats" style="margin-bottom:8px"></div>
+      <table class="lb"><thead><tr><th>#</th><th>暱稱</th><th>勝</th><th>場</th><th>勝率</th><th>命中率</th></tr></thead><tbody id="lbBody"></tbody></table>
+      <div class="muted" id="lbEmpty" style="margin-top:8px">還沒有人打完一局，戰績會存在 Server 的 SQLite 資料庫。</div>
+    </div>
+  </div>
+</section>
+<!-- ======================== 房間 ======================== -->
+<section id="room" class="screen hidden">
+  <div class="topline">
+    <span class="code" id="roomCode"></span>
+    <span class="tag" id="modeTag"></span>
+    <span class="muted" id="phaseTxt"></span>
+    <span style="flex:1"></span>
+    <button id="btnCover" class="hidden">遮住我的船</button>
+    <button id="btnSurrender" class="warn hidden">投降</button>
+    <button id="btnLeave">離開房間</button>
+  </div>
+  <div class="banner" id="banner"></div>
+  <div class="roomgrid">
+    <div>
+      <div id="waitPane" class="card hidden">
+        <h3>等待玩家</h3>
+        <div class="plist" id="plist"></div>
+        <div class="muted" style="margin:8px 0 4px">板子顏色（開戰後鎖定，聊天與戰況也用這個顏色）</div>
+        <div class="colors" id="colorsW"></div>
+        <div class="row" style="margin-top:14px">
+          <button id="btnBot">＋ 加入機器人</button>
+          <button class="go" id="btnStart">開始遊戲</button>
+        </div>
+        <div class="help" style="margin-top:10px" id="waitHelp"></div>
+      </div>
+      <div id="battlePane" class="hidden">
+        <div class="tray" id="tray"></div>
+        <div class="boardwrap"><div id="bigBoard"></div></div>
+        <div class="tools" id="tools"></div>
+        <div class="help" style="text-align:center;margin-top:8px" id="toolHelp"></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="log" id="log"></div>
+      <form class="chat" id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="聊天…" autocomplete="off"><button>送出</button></form>
+      <div class="emotes" id="emotes"></div>
+    </aside>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<div id="overlay" class="hidden"></div>
+
+<script>
+"use strict";
+const SIZE = 10, COLS = "ABCDEFGHIJ";
+const FLEET = [{id:"carrier",n:"航空母艦",l:5},{id:"battleship",n:"戰艦",l:4},{id:"cruiser",n:"巡洋艦",l:3},{id:"submarine",n:"潛艇",l:3},{id:"destroyer",n:"驅逐艦",l:2}];
+const COLORS = ["#ff6b5b","#38bdf8","#fbbf24","#4ade80","#a78bfa","#f472b6","#fb923c","#2dd4bf"];
+const EMOTES = {laugh:"😂",cool:"😎",angry:"😠",cry:"😭",tongue:"😛",sleep:"😴",boom:"💥",gg:"GG"};
+const ADJ = ["勇敢的","迷路的","愛睡的","超快的","害羞的","暴躁的","閃亮的","神秘的","餓扁的","淡定的","無敵的","傲嬌的","呆萌的","冷靜的","熱血的"];
+const NOUN = ["鯨魚","章魚","海豚","海鷗","螃蟹","企鵝","鯊魚","海龜","水母","河豚","海獺","龍蝦"];
+const $ = id => document.getElementById(id);
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const coord = (x, y) => COLS[x] + (y + 1);
+const key = (x, y) => x + "," + y;
+
+/* ---------------- 狀態 ---------------- */
+let ws = null, myName = "", myToken = "", loggedIn = false, wantLogin = false;
+let S = null, LOBBY = null, stateAt = 0, lastRecv = 0, rtt = null, pingAt = 0;
+let manual = false, viewName = null, tool = "fire", sel = null, cover = false, matching = false;
+let place = {ships: {}, pick: null, dir: "H", ready: false};
+const pending = {};            // cmd -> [resolve...]
+const flashes = {};            // "name:x,y" -> {t, result}
+let prevPhase = null, lastLogCount = 0;
+
+/* ---------------- 連線（WebSocket） ---------------- */
+function tokens() { try { return JSON.parse(localStorage.getItem("bs_tokens") || "{}"); } catch (e) { return {}; } }
+function saveToken(n, t) { try { const d = tokens(); d[n] = t; localStorage.setItem("bs_tokens", JSON.stringify(d)); localStorage.setItem("bs_name", n); } catch (e) {} }
+
+function connect() {
+  if (ws && ws.readyState <= 1) return;
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  setConn("連線中…", "");
+  ws.onopen = () => { lastRecv = Date.now(); setConn("已連線", "ok"); if (wantLogin) doLogin(); };
+  ws.onmessage = ev => { lastRecv = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+  ws.onclose = () => {
+    setConn("連線中斷", "bad");
+    ws = null;
+    if (loggedIn) showOverlay("連線中斷，重新連線中…（Server 會保留你的座位 30 秒）");
+    setTimeout(connect, 1500);
+  };
+  ws.onerror = () => {};
+}
+function setConn(txt, cls) {
+  $("conn").className = "pill " + cls;
+  $("connTxt").textContent = txt + (rtt != null && cls === "ok" ? ` · RTT ${rtt} ms` : "");
+}
+function showOverlay(txt) { const o = $("overlay"); o.textContent = txt; o.classList.remove("hidden"); }
+function hideOverlay() { $("overlay").classList.add("hidden"); }
+function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
+function cmd(c, extra) {
+  return new Promise(res => {
+    if (!send(Object.assign({cmd: c}, extra || {}))) return res({ok: false, msg: "尚未連線"});
+    (pending[c] = pending[c] || []).push(res);
+    setTimeout(() => { const q = pending[c]; const i = q ? q.indexOf(res) : -1; if (i >= 0) { q.splice(i, 1); res({ok: false, msg: "Server 沒有回應"}); } }, 6000);
+  });
+}
+setInterval(() => {                       // 心跳：每 5 秒 PING，同時量 RTT；15 秒沒收到任何資料就視為斷線
+  if (!ws || ws.readyState !== 1) return;
+  if (Date.now() - lastRecv > 15000) { try { ws.close(); } catch (e) {} return; }
+  pingAt = performance.now();
+  cmd("PING").then(r => { if (r.ok) { rtt = Math.round(performance.now() - pingAt); if ($("conn").classList.contains("ok")) setConn("已連線", "ok"); } });
+}, 5000);
+
+function onMsg(m) {
+  if (m.cmd && "ok" in m) {
+    const q = pending[m.cmd];
+    if (q && q.length) q.shift()(m);
+    if (m.cmd === "LOGIN") onLogin(m);
+    return;
+  }
+  if (m.event === "LOBBY") { LOBBY = m; matching = !!m.matching; }
+  if (m.event === "STATE") { S = m; stateAt = Date.now(); render(); return; }
+  if (m.event === "LOBBY") { const back = S !== null; S = null; render(); if (back) refreshLeaderboard(); return; }
+  onEvent(m);
+}
+
+/* ---------------- 登入 ---------------- */
+function randName() { return (rnd(ADJ) + rnd(NOUN)).slice(0, 12); }
+function doLogin() {
+  const t = tokens()[myName];
+  const msg = {name: myName}; if (t) msg.token = t;
+  send(Object.assign({cmd: "LOGIN"}, msg));
+  (pending.LOGIN = pending.LOGIN || []).push(() => {});
+}
+function onLogin(m) {
+  if (!m.ok) { $("loginErr").textContent = m.msg || m.code; wantLogin = false; if (!loggedIn) show("login"); return; }
+  loggedIn = true; wantLogin = true; myToken = m.token; saveToken(m.name, m.token);
+  myName = m.name; $("who").textContent = "👤 " + myName; $("loginErr").textContent = "";
+  hideOverlay();
+  if (m.stats) $("myStats").textContent = `你的戰績：${m.stats.games} 場、${m.stats.wins} 勝、命中率 ${m.stats.accuracy}%`;
+  if (m.resumed) toast("已重新連線，回到原本的對局", true);
+  refreshLeaderboard();
+}
+$("btnRand").onclick = () => { $("nameIn").value = randName(); };
+$("btnLogin").onclick = () => {
+  const n = $("nameIn").value.trim();
+  if (!n) { $("loginErr").textContent = "請輸入暱稱"; return; }
+  myName = n; wantLogin = true; $("loginErr").textContent = "";
+  if (ws && ws.readyState === 1) doLogin(); else connect();
+};
+$("nameIn").addEventListener("keydown", e => { if (e.key === "Enter") $("btnLogin").click(); });
+$("nameIn").value = (function () { try { return localStorage.getItem("bs_name") || ""; } catch (e) { return ""; } })() || randName();
+
+/* ---------------- 畫面切換 ---------------- */
+function show(id) { for (const s of document.querySelectorAll(".screen")) s.classList.toggle("hidden", s.id !== id); }
+function toast(txt, info) {
+  const t = $("toast"); t.textContent = txt; t.className = "show" + (info ? " info" : "");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = info ? "info" : "", 2600);
+}
+function err(r) { if (r && !r.ok) toast(r.msg || r.code || "操作失敗"); return r; }
+
+function render() {
+  if (!loggedIn) { show("login"); return; }
+  if (!S) { show("lobby"); renderLobby(); prevPhase = null; viewName = null; manual = false; return; }
+  show("room"); renderRoom();
+}
+
+/* ---------------- 大廳 ---------------- */
+function renderLobby() {
+  const rooms = (LOBBY && LOBBY.rooms) || [];
+  $("matchTip").textContent = matching ? "配對中，等待其他玩家…（再按一次「快速配對」可以取消）" : (LOBBY ? `目前 ${LOBBY.online} 人在線` : "");
+  $("btnMatch").textContent = matching ? "取消配對" : "快速配對";
+  const el = $("roomList"); el.innerHTML = "";
+  if (!rooms.length) el.innerHTML = '<div class="muted">目前沒有房間，建立一個吧。</div>';
+  for (const r of rooms) {
+    const d = document.createElement("div"); d.className = "roomitem";
+    const joinable = r.phase === "WAITING" && r.players.length < r.capacity;
+    const phase = {WAITING: "等待中", PLACING: "佈陣中", BATTLE: "交戰中", OVER: "已結束"}[r.phase];
+    d.innerHTML = `<b>${r.code}</b><span class="tag ${r.mode === "2v2" ? "t2" : ""}">${r.mode === "2v2" ? "2v2" : "混戰"}</span>` +
+      `<span style="flex:1">${esc(r.owner)} 等 ${r.players.length}/${r.capacity} 人 <span class="muted">· ${phase}${r.spectators ? " · " + r.spectators + " 人觀戰" : ""}</span></span>`;
+    const j = document.createElement("button"); j.textContent = "加入"; j.disabled = !joinable; j.onclick = () => cmd("JOIN", {code: r.code}).then(err);
+    const w = document.createElement("button"); w.textContent = "觀戰"; w.onclick = () => cmd("JOIN", {code: r.code, spectate: true}).then(err);
+    d.append(j, w); el.append(d);
+  }
+}
+$("btnCreate").onclick = () => cmd("CREATE", $("chk2v2").checked ? {mode: "2v2", capacity: 4} : {capacity: 4}).then(err);
+$("btnMatch").onclick = () => { if (matching) cmd("LEAVE").then(err); else cmd("MATCH").then(err); };
+$("btnJoin").onclick = () => cmd("JOIN", {code: $("codeIn").value.trim()}).then(err);
+$("btnWatch").onclick = () => cmd("JOIN", {code: $("codeIn").value.trim(), spectate: true}).then(err);
+function refreshLeaderboard() {
+  if (loggedIn) cmd("LEADERBOARD").then(r => { if (r.ok && r.mine) $("myStats").textContent = `你的戰績：${r.mine.games} 場、${r.mine.wins} 勝、命中率 ${r.mine.accuracy}%`; });
+  fetch("/api/leaderboard").then(r => r.json()).then(d => {
+    const b = $("lbBody"); b.innerHTML = "";
+    $("lbEmpty").classList.toggle("hidden", d.rows.length > 0);
+    for (const r of d.rows) {
+      const tr = document.createElement("tr"); if (r.name === myName) tr.className = "me";
+      tr.innerHTML = `<td>${r.rank}</td><td>${esc(r.name)}</td><td>${r.wins}</td><td>${r.games}</td><td>${r.win_rate}%</td><td>${r.accuracy}%</td>`;
+      b.append(tr);
+    }
+  }).catch(() => {});
+}
+setInterval(() => { if (loggedIn && !S) refreshLeaderboard(); }, 15000);
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+
+/* ---------------- 棋盤繪製 ---------------- */
+function makeBoard(el, small) {
+  el.className = "board" + (small ? " small" : ""); el.innerHTML = ""; el._c = [];
+  if (!small) { el.append(div("lab", "")); for (let x = 0; x < SIZE; x++) el.append(div("lab", COLS[x])); }
+  for (let y = 0; y < SIZE; y++) {
+    if (!small) el.append(div("lab", y + 1));
+    for (let x = 0; x < SIZE; x++) { const c = div("cell", ""); c.dataset.x = x; c.dataset.y = y; el._c[y * SIZE + x] = c; el.append(c); }
+  }
+}
+function div(cls, txt) { const d = document.createElement("div"); d.className = cls; if (txt !== "") d.textContent = txt; return d; }
+
+/* cfg: {inc: Map, own: [{cells,hits,sunk}], reveal: [{cells}], sunk:[{cells}], radars:[], sel, click, hide} */
+function drawBoard(el, cfg, small) {
+  if (!el._c) makeBoard(el, small);
+  el.classList.toggle("clickable", !!cfg.click);
+  const own = new Map(), rev = new Set(), sunkc = new Set(), radar = new Map();
+  for (const s of cfg.own || []) for (const c of s.cells) own.set(key(c[0], c[1]), s);
+  for (const s of cfg.reveal || []) for (const c of s.cells) rev.add(key(c[0], c[1]));
+  for (const s of cfg.sunk || []) for (const c of s.cells) sunkc.add(key(c[0], c[1]));
+  for (const r of cfg.radars || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = r.x + dx, y = r.y + dy; if (x >= 0 && y >= 0 && x < SIZE && y < SIZE) radar.set(key(x, y), dx === 0 && dy === 0 ? r.count : "");
+  }
+  const now = Date.now();
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const k = key(x, y), c = el._c[y * SIZE + x], inc = cfg.inc && cfg.inc.get(k);
+    let cls = "cell";
+    if (own.has(k) && !cfg.hide) {
+      const s = own.get(k);
+      cls += s.sunk ? " sunkship" : inc ? " hitown" : " ship";
+    } else if (rev.has(k)) cls += " reveal" + (inc ? "" : "");
+    if (inc) {
+      if (own.has(k) && !cfg.hide) { /* 已在上面處理 */ }
+      else cls += " " + (inc === "miss" ? "miss" : inc === "sunk" ? "sunk" : (rev.has(k) ? "hit" : "hit"));
+      cls += " done";
+    }
+    if (sunkc.has(k) && !inc) cls += " sunk done";
+    if (radar.has(k)) cls += " radar";
+    if (cfg.sel && cfg.sel.x === x && cfg.sel.y === y) cls += " sel";
+    const f = cfg.fkey && flashes[cfg.fkey + ":" + k];
+    if (f && now - f.t < 800) cls += " f-" + (f.result === "miss" ? "miss" : "hit");
+    if (cfg.cls && cfg.cls[k]) cls += " " + cfg.cls[k];
+    if (c.className !== cls) c.className = cls;
+    const rc = radar.get(k);
+    if (rc !== undefined && rc !== "") c.dataset.count = rc; else if (c.dataset.count) delete c.dataset.count;
+  }
+  el.onclick = cfg.click ? ev => { const t = ev.target.closest(".cell"); if (t) cfg.click(+t.dataset.x, +t.dataset.y); } : null;
+  el.onmousemove = cfg.hover ? ev => { const t = ev.target.closest(".cell"); cfg.hover(t ? +t.dataset.x : -1, t ? +t.dataset.y : -1); } : null;
+  el.onmouseleave = cfg.hover ? () => cfg.hover(-1, -1) : null;
+}
+
+/* ---------------- 房間畫面 ---------------- */
+function board(name) { return S && S.boards.find(b => b.name === name); }
+function amPlayer() { return S && S.role === "player"; }
+function colorOf(name) { const b = board(name); return (b && b.color) || "#9db4c6"; }
+function teamTxt(b) { return S.mode === "2v2" && b.team != null ? `（${b.team + 1} 隊）` : ""; }
+
+function renderRoom() {
+  const st = S, ph = st.phase;
+  $("roomCode").textContent = st.code;
+  $("modeTag").textContent = st.mode === "2v2" ? "2v2 組隊" : "混戰"; $("modeTag").className = "tag " + (st.mode === "2v2" ? "t2" : "");
+  $("phaseTxt").textContent = {WAITING: "等待玩家", PLACING: "佈陣", BATTLE: "交戰中", OVER: "對局結束"}[ph] + (st.role === "spectator" ? " · 你在觀戰" : "");
+  $("btnSurrender").classList.toggle("hidden", !(amPlayer() && ph === "BATTLE" && st.me && st.me.alive));
+  $("btnCover").classList.toggle("hidden", !(amPlayer() && (ph === "BATTLE")));
+  $("btnCover").textContent = cover ? "顯示我的船" : "遮住我的船";
+  $("waitPane").classList.toggle("hidden", ph !== "WAITING");
+  $("battlePane").classList.toggle("hidden", ph === "WAITING");
+  if (prevPhase !== ph) {
+    manual = false;
+    if (ph === "PLACING") { place = {ships: {}, pick: FLEET[0].id, dir: "H", ready: false}; $("bigBoard")._c = null; }
+    if (ph === "BATTLE") { tool = "fire"; sel = null; viewName = null; $("bigBoard")._c = null; }
+    if (ph === "OVER") { viewName = null; }
+    prevPhase = ph;
+  }
+  if (ph === "WAITING") renderWaiting();
+  else renderBattle();
+  renderThumbs();
+  renderEmotes();
+}
+
+function renderWaiting() {
+  const st = S, pl = $("plist"); pl.innerHTML = "";
+  for (const b of st.boards) {
+    const d = div("pcard" + (b.online ? "" : " off"), "");
+    d.innerHTML = `<span class="cdot" style="background:${b.color}"></span><b style="color:${b.color}">${esc(b.name)}</b>` +
+      `${b.name === st.owner ? ' <span class="tag t2">房主</span>' : ""}${b.bot ? ' <span class="tag">機器人</span>' : ""}${b.name === st.you ? ' <span class="tag live">你</span>' : ""}`;
+    pl.append(d);
+  }
+  for (let i = st.boards.length; i < st.capacity; i++) { const d = div("pcard off", ""); d.innerHTML = '<span class="muted">等待玩家加入…</span>'; pl.append(d); }
+  const need = st.mode === "2v2" ? 4 : 2, owner = st.owner === st.you;
+  $("btnStart").classList.toggle("hidden", !owner); $("btnBot").classList.toggle("hidden", !owner);
+  $("btnStart").disabled = st.boards.length < need; $("btnBot").disabled = st.boards.length >= st.capacity;
+  $("btnStart").textContent = `開始遊戲（${st.boards.length}/${need}${st.mode === "2v2" ? "" : " 人起"}）`;
+  $("waitHelp").textContent = owner ? (st.mode === "2v2" ? "2v2 需要 4 人：分兩隊、隊友不會互打，先把對手隊伍全部擊沉的一隊獲勝。人不夠可以加機器人。"
+    : `滿 ${need} 人就可以由房主開始；沒坐滿也能開。把房號 ${st.code} 告訴朋友。`) : "等房主按下開始。";
+  renderColors($("colorsW"));
+  const spectating = st.role === "spectator";
+  $("colorsW").classList.toggle("hidden", spectating);
+}
+function renderColors(el) {
+  el.innerHTML = "";
+  const st = S, me = board(st.you), locked = st.phase === "BATTLE" || st.phase === "OVER";
+  const taken = new Set(st.boards.filter(b => b.name !== st.you).map(b => b.color));
+  for (const c of COLORS) {
+    const b = document.createElement("button"); b.className = "cbtn" + (me && me.color === c ? " mine" : "") + (taken.has(c) ? " taken" : "") + (locked ? " lock" : "");
+    b.style.background = c; b.title = taken.has(c) ? "已被使用" : c;
+    b.onclick = () => { if (!locked && !taken.has(c)) cmd("COLOR", {color: c}).then(err); };
+    el.append(b);
+  }
+  if (locked) { const s = document.createElement("span"); s.className = "muted"; s.textContent = "已鎖定"; el.append(s); }
+}
+
+/* ---- 交戰／佈陣主畫面 ---- */
+function renderBattle() {
+  const st = S, ph = st.phase, mine = amPlayer();
+  const big = $("bigBoard"), tools = $("tools"), tray = $("tray");
+  if (ph === "PLACING" && mine) return renderPlacing();
+  // 決定大圖要看誰
+  const names = st.boards.map(b => b.name);
+  if (!viewName || !names.includes(viewName)) viewName = (mine && st.my_target) || (mine ? st.you : names[0]);
+  if (mine && ph === "BATTLE" && st.my_target && !manual) viewName = st.my_target;   // 預設大圖固定是「我要打的人」，除非自己點縮圖切換
+  const b = board(viewName), isMe = viewName === st.you;
+  const isTarget = mine && ph === "BATTLE" && viewName === st.my_target;
+  const myTurn = mine && ph === "BATTLE" && st.turn === st.you && !st.paused;
+  // 橫幅
+  const bn = $("banner"); let cls = "banner", html = "";
+  if (ph === "PLACING") { html = mine ? "" : "玩家佈陣中…"; }
+  else if (ph === "BATTLE") {
+    if (st.paused) html = "有玩家斷線，暫停計時，等待重連…";
+    else if (myTurn) { cls += " mine"; html = `輪到你！這回合攻擊 <span style="color:${colorOf(st.my_target)}">${esc(st.my_target || "")}</span>`; }
+    else if (st.turn_target === st.you) { cls += " aim"; html = `${esc(st.turn)} 正在瞄準你！`; }
+    else html = `${esc(st.turn)} 正在攻擊 ${esc(st.turn_target || "-")}`;
+    html += `<span class="sp"></span><span class="timer" id="timer"></span>`;
+  } else if (ph === "OVER") {
+    cls += " over";
+    const won = st.winners && st.winners.includes(st.you);
+    html = `${won ? "你贏了！" : "對局結束"}　勝方：${esc(st.winner || "無")}<span class="muted" style="font-weight:400">（${esc(st.reason || "")}）</span><span class="sp"></span>`;
+    if (mine) html += `<button class="go" id="btnRematch">再來一局${st.rematch.length ? `（${st.rematch.length}/${st.boards.filter(x => x.online && !x.left).length}）` : ""}</button>`;
+  }
+  bn.className = cls; bn.innerHTML = html;
+  if ($("btnRematch")) $("btnRematch").onclick = () => cmd("REMATCH").then(err);
+  // 艦隊托盤（顯示這張圖的主人還剩哪些船）
+  tray.innerHTML = "";
+  if (b) {
+    const sunkIds = new Set((b.sunk || []).map(s => s.id));
+    for (const f of FLEET) {
+      const c = div("shipchip" + (sunkIds.has(f.id) ? " dead" : ""), "");
+      c.innerHTML = Array(f.l).fill("<i></i>").join("") + `<span style="margin-left:4px">${f.n}</span>`; tray.append(c);
+    }
+  }
+  // 大圖
+  const cfg = {inc: new Map((b ? b.incoming : []).map(a => [key(a[0], a[1]), a[2]])), sunk: b ? b.sunk : [], fkey: viewName, radars: [], cls: {}};
+  if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover; }
+  if (b && b.reveal) cfg.reveal = b.reveal;
+  if (isMe && ph === "OVER" && st.me) cfg.reveal = st.me.ships;
+  if (isTarget && st.me) cfg.radars = st.me.radars.filter(r => r.target === viewName);
+  if (isTarget && myTurn) {
+    cfg.sel = sel; cfg.click = (x, y) => pickCell(x, y);
+    cfg.hover = (x, y) => { hoverPreview(x, y); };
+  }
+  if (!big._c) makeBoard(big, false);
+  drawBoard(big, cfg, false);
+  // 工具列
+  renderTools(isTarget, myTurn, b);
+}
+
+function pickCell(x, y) {
+  const b = board(S.my_target); if (!b) return;
+  if (b.incoming.some(a => a[0] === x && a[1] === y) && tool === "fire") { toast("這格已經打過了"); return; }
+  if (sel && sel.x === x && sel.y === y) return doAttack();      // 再點同一格 = 確認
+  sel = {x, y}; renderBattle();
+}
+function hoverPreview(x, y) {
+  const big = $("bigBoard"); if (!big._c) return;
+  for (const c of big._c) c.classList.remove("pv");
+  if (x < 0 || tool === "fire") return;
+  const cells = tool === "cross" ? [[x, y], [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
+    : [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => [x + dx, y + dy]));
+  for (const [cx, cy] of cells) if (cx >= 0 && cy >= 0 && cx < SIZE && cy < SIZE) big._c[cy * SIZE + cx].classList.add("pv");
+}
+function renderTools(isTarget, myTurn, b) {
+  const t = $("tools"), st = S, h = $("toolHelp"); t.innerHTML = ""; h.textContent = "";
+  if (st.phase !== "BATTLE" || !amPlayer() || !st.me || !st.me.alive) {
+    if (amPlayer() && st.phase === "BATTLE") h.textContent = "你已被淘汰，可以繼續看戰況。";
+    return;
+  }
+  const items = st.me.items || {};
+  const mk = (id, label, n) => {
+    const x = document.createElement("button"); x.textContent = label + (n != null ? `（剩 ${n}）` : "");
+    x.className = tool === id ? "on" : ""; x.disabled = !myTurn || (n != null && n <= 0);
+    x.onclick = () => { tool = (tool === id && id !== "fire") ? "fire" : id; renderBattle(); }; return x;
+  };
+  t.append(mk("fire", "單發砲擊"), mk("radar", "雷達掃描", items.radar), mk("cross", "十字砲彈", items.cross));
+  const go = document.createElement("button"); go.className = "primary";
+  go.textContent = sel ? `${tool === "radar" ? "掃描" : "開火"} ${coord(sel.x, sel.y)}` : "先點一格";
+  go.disabled = !myTurn || !sel; go.onclick = doAttack; t.append(go);
+  if (!isTarget) h.textContent = `這不是你的目標，要攻擊請點上方 ${st.my_target || ""} 的縮圖`;
+  else if (!myTurn) h.textContent = "還沒輪到你。點一格先瞄準，輪到你時再開火。";
+  else h.textContent = {fire: "點一格選取目標，再按「開火」（或再點一次同一格）。", radar: "雷達：回報該格周圍 3×3 範圍內還有幾格船，用掉這回合，每局 1 次。", cross: "十字砲彈：中心加上下左右共 5 格，每局 1 次；命中可繼續開火。"}[tool];
+}
+function doAttack() {
+  if (!sel) return;
+  const c = {fire: "FIRE", radar: "RADAR", cross: "CROSS"}[tool], t = tool, p = sel;
+  cmd(c, {target: S.my_target, x: p.x, y: p.y}).then(r => {
+    if (!r.ok) { toast(r.msg || r.code); return; }
+    sel = null; tool = "fire";
+    if (t === "radar") toast(`雷達：${r.at} 周圍還有 ${r.count} 格船`, true);
+  });
+}
+
+/* ---- 佈陣 ---- */
+function renderPlacing() {
+  const st = S, big = $("bigBoard"), tray = $("tray"), tools = $("tools");
+  $("banner").className = "banner"; $("banner").textContent = st.me && st.me.ready ? "佈陣完成，等待其他玩家…" : "佈陣：選一艘船，再點棋盤放下（可旋轉）。船的位置只會送到 Server，對手看不到。";
+  tray.innerHTML = "";
+  for (const f of FLEET) {
+    const placed = place.ships[f.id];
+    const c = div("shipchip " + (place.pick === f.id ? "sel" : placed ? "placed" : "pick"), "");
+    c.innerHTML = Array(f.l).fill("<i></i>").join("") + `<span style="margin-left:4px">${f.n}</span>`;
+    c.onclick = () => { if (place.ready) return; if (placed) delete place.ships[f.id]; place.pick = f.id; renderPlacing(); };
+    tray.append(c);
+  }
+  const occ = new Map();
+  for (const [id, s] of Object.entries(place.ships)) for (const [x, y] of cellsOf(id, s)) occ.set(key(x, y), id);
+  const own = Object.entries(place.ships).map(([id, s]) => ({cells: cellsOf(id, s), hits: [], sunk: false}));
+  const cfg = {own, inc: new Map(), cls: {}, fkey: "me"};
+  if (!place.ready) {
+    cfg.click = (x, y) => placeAt(x, y);
+    cfg.hover = (x, y) => {
+      for (const c of big._c) c.classList.remove("plc", "plcbad");
+      if (x < 0 || !place.pick) return;
+      const f = FLEET.find(q => q.id === place.pick), px = Math.min(x, place.dir === "H" ? SIZE - f.l : SIZE - 1), py = Math.min(y, place.dir === "V" ? SIZE - f.l : SIZE - 1);
+      const cs = cellsOf(place.pick, {x: px, y: py, dir: place.dir}), bad = cs.some(([cx, cy]) => occ.has(key(cx, cy)));
+      for (const [cx, cy] of cs) big._c[cy * SIZE + cx].classList.add(bad ? "plcbad" : "plc");
+    };
+  }
+  if (!big._c) makeBoard(big, false);
+  drawBoard(big, cfg, false);
+  tools.innerHTML = "";
+  const mk = (txt, fn, cls, dis) => { const b = document.createElement("button"); b.textContent = txt; if (cls) b.className = cls; b.disabled = !!dis; b.onclick = fn; tools.append(b); };
+  mk(`旋轉（目前${place.dir === "H" ? "橫" : "直"}）`, () => { place.dir = place.dir === "H" ? "V" : "H"; renderPlacing(); }, "", place.ready);
+  mk("隨機佈陣", () => { place.ships = {}; for (const s of randomFleet()) place.ships[s.id] = {x: s.x, y: s.y, dir: s.dir}; place.pick = null; renderPlacing(); }, "", place.ready);
+  mk("清除", () => { place.ships = {}; place.pick = FLEET[0].id; renderPlacing(); }, "", place.ready);
+  const ready = Object.keys(place.ships).length === FLEET.length;
+  mk(place.ready ? "已準備完成" : "準備完成", submitPlace, "go", place.ready || !ready);
+  $("toolHelp").textContent = ready ? "五艘都放好了，按「準備完成」。" : "點下方船名可以重新拿起那艘船。";
+}
+function cellsOf(id, s) { const f = FLEET.find(q => q.id === id); return Array.from({length: f.l}, (_, i) => s.dir === "H" ? [s.x + i, s.y] : [s.x, s.y + i]); }
+function placeAt(x, y) {
+  const occ = new Map();
+  for (const [id, s] of Object.entries(place.ships)) for (const [cx, cy] of cellsOf(id, s)) occ.set(key(cx, cy), id);
+  if (!place.pick) {                                      // 點到已放的船 = 拿起來
+    const id = occ.get(key(x, y)); if (id) { delete place.ships[id]; place.pick = id; renderPlacing(); }
+    return;
+  }
+  const f = FLEET.find(q => q.id === place.pick);
+  const px = Math.min(x, place.dir === "H" ? SIZE - f.l : SIZE - 1), py = Math.min(y, place.dir === "V" ? SIZE - f.l : SIZE - 1);
+  const cs = cellsOf(place.pick, {x: px, y: py, dir: place.dir});
+  if (cs.some(([cx, cy]) => occ.has(key(cx, cy)))) { toast("船不能重疊"); return; }
+  place.ships[place.pick] = {x: px, y: py, dir: place.dir};
+  const next = FLEET.find(q => !place.ships[q.id]); place.pick = next ? next.id : null;
+  renderPlacing();
+}
+function randomFleet() {
+  for (;;) {
+    const used = new Set(), out = []; let ok = true;
+    for (const f of FLEET) {
+      let done = false;
+      for (let t = 0; t < 200 && !done; t++) {
+        const d = Math.random() < .5 ? "H" : "V", x = Math.floor(Math.random() * (SIZE - (d === "H" ? f.l - 1 : 0))), y = Math.floor(Math.random() * (SIZE - (d === "V" ? f.l - 1 : 0)));
+        const cs = cellsOf(f.id, {x, y, dir: d});
+        if (!cs.some(([cx, cy]) => used.has(key(cx, cy)))) { cs.forEach(([cx, cy]) => used.add(key(cx, cy))); out.push({id: f.id, x, y, dir: d}); done = true; }
+      }
+      if (!done) { ok = false; break; }
+    }
+    if (ok) return out;
+  }
+}
+function submitPlace() {
+  const ships = Object.entries(place.ships).map(([id, s]) => ({id, x: s.x, y: s.y, dir: s.dir}));
+  cmd("PLACE", {ships}).then(r => { if (r.ok) { place.ready = true; render(); } else toast(r.msg || r.code); });
+}
+
+/* ---- 縮圖 ---- */
+function renderThumbs() {
+  const st = S, el = $("thumbs");
+  if (st.phase === "WAITING") { el.innerHTML = ""; return; }
+  if (el.dataset.n !== String(st.boards.length)) { el.innerHTML = ""; el._m = {}; el.dataset.n = st.boards.length; }
+  for (const b of st.boards) {
+    let t = el._m && el._m[b.name];
+    if (!t) {
+      t = div("thumb", ""); t._nm = div("nm", ""); t._bd = div("", "");
+      t.append(t._nm, t._bd); el.append(t); el._m = el._m || {}; el._m[b.name] = t;
+      t.onclick = () => { viewName = b.name; manual = !(amPlayer() && b.name === S.my_target); render(); };
+    }
+    const isMe = b.name === st.you;
+    t.className = "thumb" + (b.name === viewName ? " view" : "") + (isMe ? " me" : "") + (!b.alive ? " dead" : "");
+    t._nm.innerHTML = `<span class="cdot" style="background:${b.color}"></span><span>${esc(b.name)}${isMe ? "（你）" : ""}${teamTxt(b)}</span><span class="muted">${b.alive ? b.ships_left + " 艘" : "淘汰"}${!b.online && b.alive ? " · 離線" : ""}</span>`;
+    const cfg = {inc: new Map(b.incoming.map(a => [key(a[0], a[1]), a[2]])), sunk: b.sunk, fkey: "t:" + b.name};
+    if (isMe && st.me) { cfg.own = st.me.ships; cfg.hide = cover && st.phase === "BATTLE"; }
+    if (b.reveal) cfg.reveal = b.reveal;
+    if (isMe && st.phase === "OVER" && st.me) cfg.reveal = st.me.ships;
+    drawBoard(t._bd, cfg, true);
+  }
+}
+function renderEmotes() {
+  const el = $("emotes"); if (el.dataset.ok) return; el.dataset.ok = 1;
+  for (const [k, v] of Object.entries(EMOTES)) { const b = document.createElement("button"); b.textContent = v; b.onclick = () => cmd("EMOTE", {kind: k}).then(r => { if (!r.ok && r.code !== "E_COOLDOWN") err(r); }); el.append(b); }
+}
+
+/* ---------------- 事件（戰況、聊天、表情） ---------------- */
+function logLine(html, cls) {
+  const l = $("log"), d = document.createElement("div");
+  if (cls) d.className = cls;
+  const t = new Date().toTimeString().slice(0, 8);
+  d.innerHTML = `<span class="t">${t}</span>${html}`;
+  const stick = l.scrollTop + l.clientHeight >= l.scrollHeight - 30;
+  l.append(d); while (l.childNodes.length > 200) l.firstChild.remove();
+  if (stick) l.scrollTop = l.scrollHeight;
+}
+const nm = n => `<b style="color:${colorOf(n)}">${esc(n)}</b>`;
+function onEvent(m) {
+  switch (m.event) {
+    case "SHOT": {
+      flashes[m.target + ":" + key(m.x, m.y)] = {t: Date.now(), result: m.result};
+      flashes["t:" + m.target + ":" + key(m.x, m.y)] = {t: Date.now(), result: m.result};
+      const txt = m.result === "miss" ? "未命中" : m.result === "hit" ? "命中！" : `擊沉${m.ship}！`;
+      logLine(`${nm(m.by)} → ${nm(m.target)} ${m.at} ${txt}`, m.result === "miss" ? "" : m.result === "hit" ? "warn" : "bad");
+      if (m.result !== "miss") { const b = $("bigBoard"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
+      setTimeout(() => { if (S) render(); }, 850);
+      break;
+    }
+    case "RADAR": logLine(m.msg, "good"); toast(m.msg, true); break;
+    case "CHAT": logLine(`${nm(m.from)}${m.role === "spectator" ? " <span class='muted'>(觀戰)</span>" : ""}：${esc(m.text)}`); break;
+    case "EMOTE": floatEmote(m); break;
+    case "DRAW": logLine(esc(m.msg), "good"); break;
+    case "MATCHED": logLine("人到齊了，開始佈陣", "good"); break;
+    case "ELIMINATED": case "TIMEOUT": case "OFFLINE": logLine(esc(m.msg), "bad"); break;
+    case "GAME_OVER": logLine(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, "good"); break;
+    default: if (m.msg) logLine(esc(m.msg), m.event === "AGAIN" ? "warn" : "");
+  }
+}
+function floatEmote(m) {
+  const d = document.createElement("div"); d.className = "floatemo";
+  d.style.left = (10 + Math.random() * 70) + "%"; d.innerHTML = `${EMOTES[m.kind] || ""}<small style="color:${colorOf(m.from)}">${esc(m.from)}</small>`;
+  document.body.append(d); setTimeout(() => d.remove(), 2300);
+}
+
+/* ---------------- 其他按鈕 ---------------- */
+$("btnLeave").onclick = () => { if (S && S.phase === "BATTLE" && amPlayer() && !confirm("對局進行中離開會被視為淘汰，確定嗎？")) return; cmd("LEAVE").then(err); $("log").innerHTML = ""; };
+$("btnSurrender").onclick = () => { if (confirm("確定投降嗎？")) cmd("SURRENDER").then(err); };
+$("btnCover").onclick = () => { cover = !cover; render(); };
+$("btnBot").onclick = () => cmd("ADD_BOT").then(err);
+$("btnStart").onclick = () => cmd("START").then(err);
+$("chatForm").onsubmit = e => { e.preventDefault(); const t = $("chatIn").value.trim(); if (t) { cmd("CHAT", {text: t}).then(err); $("chatIn").value = ""; } };
+
+/* 計時器 */
+setInterval(() => {
+  const el = $("timer"); if (!el || !S || S.phase !== "BATTLE") return;
+  if (S.paused || S.turn_remain == null) { el.textContent = "⏸"; return; }
+  const left = Math.max(0, S.turn_remain - (Date.now() - stateAt) / 1000);
+  el.textContent = Math.ceil(left); el.style.color = left <= 5 ? "var(--red)" : "";
+}, 250);
+
+/* 啟動 */
+show("login"); connect();
+</script>
+</body>
+</html>

@@ -138,6 +138,9 @@ def run_bot(host, port, name, join="", create=0, watch="", delay=1.2, rematch=Fa
                         pass
                     elif m["phase"] == "WAITING":
                         say(f"[{name}] 在房間 {m['code']} 等待其他玩家")
+                elif m.get("ok") is False and m.get("cmd") == "FIRE":
+                    fired_turn = None                       # 開火被拒（例如剛好暫停）：下次收到狀態再試一次
+                    say("錯誤：", m.get("code"), m.get("msg"))
                 elif m.get("ok") is False and m.get("code") != "E_COOLDOWN":
                     say("錯誤：", m.get("code"), m.get("msg"))
     except (OSError, ValueError):

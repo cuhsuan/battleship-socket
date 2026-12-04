@@ -12,6 +12,7 @@ Server 是唯一的裁判（權威伺服器）：
 """
 import argparse
 import json
+import os
 import logging
 import random
 import secrets
@@ -20,6 +21,7 @@ import sys
 import threading
 import time
 
+import db as dbmod
 from protocol import (BOT_PREFIX, COLORS, DEAD_AFTER, DEFAULT_PORT, DISCOVER_MAGIC, DISCOVERY_PORT, EMOTES, ERRORS, FLEET,
                       HERE_MAGIC, MAX_PLAYERS, MIN_PLAYERS, SIZE, LineReader, coord, random_name, send_msg,
                       validate_fleet)
@@ -28,10 +30,11 @@ log = logging.getLogger("battleship")
 
 
 class Player:
-    def __init__(self, name, conn):
+    def __init__(self, name, conn, token=None):
         self.name = name
         self.conn = conn
-        self.token = secrets.token_hex(8)       # 斷線重連用的憑證
+        self.token = token or secrets.token_hex(8)       # 斷線重連用的憑證（也是這個暱稱的登入憑證）
+        self.is_bot = name.startswith(BOT_PREFIX)
         self.room = None
         self.role = None                        # "player" / "spectator" / None（大廳）
         self.color = None                       # 板子顏色（房間內不重複）
@@ -45,6 +48,11 @@ class Player:
         self.alive = True
         self.left = False        # 對局中離開／斷線逾時（座位保留顯示，但不再參與）
         self.out_reason = ""
+        self.items = {"radar": 1, "cross": 1}     # 每局每種道具各一次
+        self.radars = []         # 雷達結果（只有自己看得到）[{target,x,y,count}]
+        self.team = None         # 2v2 的隊伍（0 或 1）
+        self.shots = 0
+        self.hits = 0
 
     @property
     def online(self):
@@ -65,9 +73,11 @@ class Player:
 
 
 class Room:
-    def __init__(self, code, capacity, owner):
+    def __init__(self, code, capacity, owner, mode="ffa"):
         self.code = code
         self.capacity = capacity
+        self.mode = mode             # "ffa"（2～4 人混戰）或 "2v2"（4 人分兩隊）
+        self.winners = []
         self.owner = owner
         self.players = []
         self.spectators = []
@@ -81,6 +91,9 @@ class Room:
         self.rematch = set()
         self.timeouts = {}
         self.cycle = []           # 開局抽籤的攻擊順序（暱稱），每人只能打下一位
+
+    def min_players(self):
+        return 4 if self.mode == "2v2" else MIN_PLAYERS
 
     def active(self):
         """還在場上（沒離開）的玩家"""
@@ -124,7 +137,8 @@ class Conn:
 
 
 class Server:
-    def __init__(self, turn_secs=30, grace=30, name=None):
+    def __init__(self, turn_secs=30, grace=30, name=None, db_path=None):
+        self.store = dbmod.Store(db_path or os.environ.get("BATTLESHIP_DB", "battleship.db"))
         self.turn_secs = turn_secs
         self.grace = grace
         self.name = name or socket.gethostname()
@@ -138,7 +152,7 @@ class Server:
 
     # ------------------------------------------------------------ 給每個人的畫面資料
     def room_summary(self):
-        return [{"code": r.code, "owner": r.owner, "capacity": r.capacity, "phase": r.phase,
+        return [{"code": r.code, "owner": r.owner, "capacity": r.capacity, "phase": r.phase, "mode": r.mode,
                  "players": [p.name for p in r.active()], "spectators": len(r.spectators)}
                 for r in self.rooms.values()]
 
@@ -154,7 +168,8 @@ class Server:
         over = r.phase == "OVER"
         boards = []
         for p in r.players:
-            b = {"name": p.name, "color": p.color, "online": p.online, "ready": p.ready, "alive": p.alive,
+            b = {"name": p.name, "color": p.color, "team": p.team, "bot": p.is_bot,
+                 "online": p.online, "ready": p.ready, "alive": p.alive,
                  "left": p.left, "out_reason": p.out_reason, "ships_left": p.ships_left(),
                  "incoming": [[x, y, val] for (x, y), val in p.incoming.items()],
                  "sunk": p.sunk_list()}
@@ -162,10 +177,11 @@ class Server:
                 b["reveal"] = [{"id": sid, "name": FLEET[sid][0], "cells": s["cells"]} for sid, s in p.ships.items()]
             boards.append(b)
         st = {"event": "STATE", "code": r.code, "phase": r.phase, "you": v.name, "role": v.role,
-              "owner": r.owner, "capacity": r.capacity, "boards": boards,
+              "owner": r.owner, "capacity": r.capacity, "mode": r.mode, "boards": boards,
               "spectators": [s.name for s in r.spectators], "rematch": [q.name for q in r.rematch]}
         if v.role == "player":
-            st["me"] = {"ready": v.ready, "alive": v.alive,
+            st["me"] = {"ready": v.ready, "alive": v.alive, "items": dict(v.items), "radars": list(v.radars),
+                        "team": v.team,
                         "ships": [{"id": sid, "name": FLEET[sid][0], "cells": s["cells"],
                                    "hits": sorted(s["hits"]), "sunk": len(s["hits"]) == len(s["cells"])}
                                   for sid, s in v.ships.items()]}
@@ -182,7 +198,7 @@ class Server:
             mt = self.assigned_target(r, v)
             st["my_target"] = mt.name if mt else None      # 我這局固定要打的人
         if over:
-            st["winner"], st["reason"] = r.winner, r.reason
+            st["winner"], st["reason"], st["winners"] = r.winner, r.reason, r.winners
         return st
 
     def push_room(self, r):
@@ -200,11 +216,11 @@ class Server:
             v.send(msg)
 
     # ------------------------------------------------------------ 房間管理
-    def new_room(self, capacity, owner):
+    def new_room(self, capacity, owner, mode="ffa"):
         while True:
             code = f"{random.randint(0, 9999):04d}"
             if code not in self.rooms:
-                r = Room(code, capacity, owner)
+                r = Room(code, capacity, owner, mode)
                 self.rooms[code] = r
                 return r
 
@@ -232,15 +248,30 @@ class Server:
         r.players = r.active()
         for q in r.players:
             q.reset_board()
-        r.phase, r.winner, r.reason = "PLACING", None, ""
+        r.phase, r.winner, r.reason, r.winners = "PLACING", None, "", []
         r.rematch.clear()
+        if r.mode == "2v2":
+            # 隨機分成兩隊（每次開局重新分）：兩人一組，彼此不能互打
+            order = random.sample(r.players, len(r.players))
+            for i, q in enumerate(order):
+                q.team = i % 2
+            log.info("[TEAM] 房間 %s 分隊：1 隊 %s／2 隊 %s", r.code,
+                     "、".join(q.name for q in r.players if q.team == 0),
+                     "、".join(q.name for q in r.players if q.team == 1))
         log.info("[ROOM] %s 開始佈陣（%d 人）", r.code, len(r.players))
         self.room_event(r, {"event": "MATCHED", "code": r.code, "players": [q.name for q in r.players]})
 
     def start_battle(self, r):
         r.phase = "BATTLE"
         # 開局抽籤：打亂順序排成一圈，每人只能打下一位（A→B→C→D→A），回合也照這個順序輪
-        order = random.sample(r.players, len(r.players))
+        if r.mode == "2v2":
+            t0 = random.sample([q for q in r.players if q.team == 0], 2)
+            t1 = random.sample([q for q in r.players if q.team == 1], 2)
+            if random.random() < 0.5:
+                t0, t1 = t1, t0
+            order = [t0[0], t1[0], t0[1], t1[1]]          # 兩隊交錯，每人的下一位一定是對手
+        else:
+            order = random.sample(r.players, len(r.players))
         r.cycle = [q.name for q in order]
         r.turn = r.players.index(order[0])
         r.turn_no += 1
@@ -267,10 +298,16 @@ class Server:
         return None
 
     def assigned_target(self, r, p):
-        """每人只能打抽籤圈裡的下一位；例如 C 淘汰後，B 改打 D"""
+        """每人只能打抽籤圈裡的下一位；例如 C 淘汰後，B 改打 D。2v2 時會跳過隊友"""
         if p.name not in r.cycle:
             return None
-        return self.next_in_cycle(r, p.name)
+        n = len(r.cycle)
+        i = r.cycle.index(p.name)
+        for k in range(1, n):
+            q = self.by_name(r, r.cycle[(i + k) % n])
+            if q and q.alive and not q.left and not (r.mode == "2v2" and q.team == p.team):
+                return q
+        return None
 
     def next_turn(self, r):
         nxt = self.next_in_cycle(r, r.players[r.turn].name)
@@ -289,20 +326,44 @@ class Server:
         log.info("[GAME] %s 淘汰：%s", p.name, reason)
         self.room_event(r, {"event": "ELIMINATED", "player": p.name, "msg": f"{p.name} 淘汰（{reason}）"})
         alive = r.alive()
-        if len(alive) <= 1:
+        if r.mode == "2v2":
+            teams = {q.team for q in alive}
+            if len(teams) <= 1:
+                if alive:
+                    names = [q.name for q in r.players if q.team == alive[0].team]
+                    self.finish(r, names, f"第 {alive[0].team + 1} 隊（{'、'.join(names)}）存活到最後")
+                else:
+                    self.finish(r, [], "無人存活")
+                return
+        elif len(alive) <= 1:
             w = alive[0] if alive else None
-            self.finish(r, w, f"{w.name} 是最後存活的艦隊" if w else "無人存活")
-        elif r.players[r.turn] is p:
+            self.finish(r, [w.name] if w else [], f"{w.name} 是最後存活的艦隊" if w else "無人存活")
+            return
+        if r.players[r.turn] is p:
             self.next_turn(r)
 
-    def finish(self, r, winner, reason):
+    def finish(self, r, winners, reason):
+        """winners：獲勝者暱稱的清單（混戰 1 人，2v2 兩人，平手為空）"""
         r.phase = "OVER"
-        r.winner = winner.name if winner else None
+        r.winners = list(winners)
+        r.winner = "、".join(winners) if winners else None
         r.reason = reason
         r.paused = False
         r.rematch.clear()
         log.info("[GAME] 房間 %s 結束：%s（%s）", r.code, r.winner, reason)
-        self.room_event(r, {"event": "GAME_OVER", "winner": r.winner, "reason": reason})
+        self.save_match(r)
+        self.room_event(r, {"event": "GAME_OVER", "winner": r.winner, "winners": r.winners, "reason": reason})
+
+    def save_match(self, r):
+        """一局結束：把每位真人的成績寫進 SQLite（機器人不入榜）"""
+        rows = [{"name": q.name, "won": q.name in r.winners, "shots": q.shots, "hits": q.hits,
+                 "ships_left": q.ships_left()} for q in r.players if not q.is_bot]
+        try:
+            mid = self.store.record_match(r.code, r.mode, r.turn_no, rows, r.winners, r.reason)
+            if mid:
+                log.info("[DB  ] 第 %d 局戰績已寫入資料庫（%d 位玩家）", mid, len(rows))
+        except Exception as e:                                  # 資料庫出問題不能害遊戲中斷
+            log.warning("[DB  ] 寫入戰績失敗：%s", e)
 
     def update_pause(self, r):
         if r.phase != "BATTLE":
@@ -312,6 +373,7 @@ class Server:
         r.paused = any(not p.online for p in r.alive())
         if was and not r.paused:
             r.deadline = time.time() + self.turn_secs
+            r.turn_no += 1                  # 恢復後算新的一回合，讓 Client／機器人知道要重新出手
 
     def remove_from_room(self, p, reason):
         """離開房間：依階段處理"""
@@ -337,7 +399,7 @@ class Server:
         else:
             r.players.remove(p)
             if r.phase == "PLACING":
-                if len(r.active()) < MIN_PLAYERS:
+                if len(r.active()) < r.min_players():
                     r.phase = "WAITING"
                     for q in r.players:
                         q.reset_board()
@@ -345,7 +407,7 @@ class Server:
                     self.start_battle(r)
             r.rematch.discard(p)
             present = [q for q in r.active() if q.online]
-            if r.phase == "OVER" and r.rematch and len(present) >= MIN_PLAYERS and all(q in r.rematch for q in present):
+            if r.phase == "OVER" and r.rematch and len(present) >= r.min_players() and all(q in r.rematch for q in present):
                 r.players = present
                 self.start_placing(r)
         log.info("[ROOM] %s 離開房間 %s（%s）", p.name, r.code, reason)
@@ -451,27 +513,43 @@ class Server:
             else:
                 p.send(self.lobby_state(p))
             return None
-        p = Player(name, conn)
+        token = req.get("token")
+        if name.startswith(BOT_PREFIX):
+            p = Player(name, conn)                              # 機器人不註冊、不入榜
+        else:
+            status = self.store.check_login(name, token)
+            if status == "bad":
+                log.info("[AUTH] %s 想用已註冊的暱稱 %s，但憑證不符，拒絕", conn.tag, name)
+                return self.err("E_NAME_TAKEN", f"「{name}」已經被別台裝置註冊了（需要原本的 token），請換一個暱稱")
+            p = Player(name, conn, token if status == "ok" else None)
+            if status == "new":
+                self.store.register(name, p.token)              # 第一次使用：註冊暱稱，只存 token 的雜湊值
+                log.info("[AUTH] 新註冊暱稱 %s", name)
+            else:
+                self.store.touch(name)
         conn.player = p
         self.players[name] = p
         log.info("[AUTH] %s 登入為 %s", conn.tag, name)
         conn.send({"ok": True, "cmd": "LOGIN", "name": name, "token": p.token, "resumed": False,
-                   "turn_secs": self.turn_secs, "server": self.name})
+                   "turn_secs": self.turn_secs, "server": self.name,
+                   "stats": None if p.is_bot else self.store.stats_of(name)})
         self.push_lobby()
         return None
 
     def cmd_create(self, p, req):
         if p.room or p in self.match_queue:
             return self.err("E_IN_ROOM")
+        mode = "2v2" if str(req.get("mode", "ffa")).lower() == "2v2" else "ffa"
         try:
-            cap = int(req.get("capacity", MAX_PLAYERS))      # 預設 4 人上限，2 人以上房主即可開始
+            cap = 4 if mode == "2v2" else int(req.get("capacity", MAX_PLAYERS))      # 預設 4 人上限，2 人以上房主即可開始
         except (TypeError, ValueError):
             cap = 0
         if not MIN_PLAYERS <= cap <= MAX_PLAYERS:
             return self.err("E_CAPACITY")
-        r = self.new_room(cap, p.name)
+        r = self.new_room(cap, p.name, mode)
         self.add_player(p, r)
-        return {"ok": True, "code": r.code, "msg": f"已建立 {cap} 人房間 {r.code}"}
+        label = "2v2 組隊房間" if mode == "2v2" else f"{cap} 人房間"
+        return {"ok": True, "code": r.code, "mode": mode, "msg": f"已建立{label} {r.code}"}
 
     def cmd_join(self, p, req):
         if p.room or p in self.match_queue:
@@ -513,8 +591,8 @@ class Server:
             return self.err("E_PHASE", "只有等待中的房間可以開始")
         if r.owner != p.name:
             return self.err("E_OWNER")
-        if len(r.players) < MIN_PLAYERS:
-            return self.err("E_NOT_ENOUGH")
+        if len(r.players) < r.min_players():
+            return self.err("E_NOT_ENOUGH", "2v2 需要 4 位玩家（可以加機器人）" if r.mode == "2v2" else None)
         self.start_placing(r)
         self.push_room(r)
         self.push_lobby()
@@ -539,13 +617,15 @@ class Server:
         p.ships = {sid: {"cells": [tuple(c) for c in cells], "hits": set()} for sid, cells in result.items()}
         p.ready = True
         log.info("[PLACE] %s 佈陣完成", p.name)
-        if all(q.ready for q in r.players) and len(r.players) >= MIN_PLAYERS:
+        if all(q.ready for q in r.players) and len(r.players) >= r.min_players():
             self.start_battle(r)
         self.push_room(r)
         self.push_lobby()
         return {"ok": True, "msg": "佈陣完成" if r.phase == "BATTLE" else "佈陣完成，等待其他人"}
 
-    def cmd_fire(self, p, req):
+    # ---- 攻擊類指令（FIRE／RADAR／CROSS）共用的檢查
+    def attack_ctx(self, p, req):
+        """回傳 (房間, 目標玩家, x, y)；任何一項不合規就回傳錯誤字典"""
         r = p.room
         if p.role != "player":
             return self.err("E_SPECTATOR")
@@ -559,8 +639,7 @@ class Server:
         want = req.get("target")
         if want is not None and assigned is not None and want != assigned.name:
             return self.err("E_TARGET", f"你只能攻擊 {assigned.name}（開局抽籤決定）")
-        target = assigned
-        if target is None:
+        if assigned is None:
             return self.err("E_TARGET")
         try:
             x, y = int(req["x"]), int(req["y"])
@@ -568,8 +647,10 @@ class Server:
             return self.err("E_RANGE", "需要整數座標 x、y")
         if not (0 <= x < SIZE and 0 <= y < SIZE):
             return self.err("E_RANGE", f"座標 ({x},{y}) 超出 0~{SIZE - 1}")
-        if (x, y) in target.incoming:
-            return self.err("E_REPEAT", f"{target.name} 的 {coord(x, y)} 已經被打過了")
+        return r, assigned, x, y
+
+    def resolve_shot(self, r, p, target, x, y):
+        """對 target 的 (x,y) 開一發：更新棋盤與統計、廣播 SHOT。回傳 (result, 擊沉的船 id 或 None)"""
         result, sunk = "miss", None
         for sid, s in target.ships.items():
             if (x, y) in s["cells"]:
@@ -581,7 +662,9 @@ class Server:
                         target.incoming[c] = "sunk"
                 break
         target.incoming.setdefault((x, y), result)
-        r.timeouts[p.name] = 0
+        p.shots += 1
+        if result != "miss":
+            p.hits += 1
         ev = {"event": "SHOT", "by": p.name, "target": target.name, "x": x, "y": y,
               "at": coord(x, y), "result": result}
         if sunk:
@@ -590,21 +673,86 @@ class Server:
         log.info("[FIRE] %s -> %s %s：%s%s", p.name, target.name, coord(x, y), result,
                  f"（{FLEET[sunk][0]}）" if sunk else "")
         self.room_event(r, ev)
+        return result, sunk
+
+    def after_attack(self, r, p, target, best):
+        """攻擊結算後的回合處理：全沉淘汰；沒命中換人，命中（或擊沉）可以繼續開火"""
+        r.timeouts[p.name] = 0
         if target.ships_left() == 0:
             self.eliminate(r, target, f"被 {p.name} 擊沉全部艦隊")
         again = False
         if r.phase == "BATTLE":
-            if result == "miss":
+            if best == "miss":
                 self.next_turn(r)
             else:
-                # 規則：命中（或擊沉）可以繼續開火，回合計時重新開始
                 again = True
                 r.turn_no += 1
                 r.deadline = time.time() + self.turn_secs
                 self.room_event(r, {"event": "AGAIN", "player": p.name,
                                     "msg": f"{p.name} 命中，繼續開火！"})
         self.push_room(r)
+        return again
+
+    def cmd_fire(self, p, req):
+        ctx = self.attack_ctx(p, req)
+        if isinstance(ctx, dict):
+            return ctx
+        r, target, x, y = ctx
+        if (x, y) in target.incoming:
+            return self.err("E_REPEAT", f"{target.name} 的 {coord(x, y)} 已經被打過了")
+        result, _ = self.resolve_shot(r, p, target, x, y)
+        again = self.after_attack(r, p, target, result)
         return {"ok": True, "result": result, "at": coord(x, y), "target": target.name, "again": again}
+
+    def cmd_radar(self, p, req):
+        """雷達掃描：回報目標 3x3 範圍內「還沒被打到的船格」有幾格（只有自己看得到結果）。用掉這回合"""
+        ctx = self.attack_ctx(p, req)
+        if isinstance(ctx, dict):
+            return ctx
+        r, target, x, y = ctx
+        if p.items.get("radar", 0) <= 0:
+            return self.err("E_ITEM", "雷達已經用過了（每局 1 次）")
+        count = sum(1 for sid, s in target.ships.items() for c in s["cells"]
+                    if abs(c[0] - x) <= 1 and abs(c[1] - y) <= 1 and c not in target.incoming)
+        p.items["radar"] -= 1
+        info = {"target": target.name, "x": x, "y": y, "count": count}
+        p.radars.append(info)
+        log.info("[ITEM] %s 對 %s 的 %s 使用雷達：範圍內有 %d 格船", p.name, target.name, coord(x, y), count)
+        self.room_event(r, {"event": "ITEM", "by": p.name, "item": "radar", "target": target.name,
+                            "at": coord(x, y), "msg": f"{p.name} 對 {target.name} 使用雷達掃描 {coord(x, y)}"})
+        p.send({"event": "RADAR", "ts": time.strftime("%H:%M:%S"), **info, "at": coord(x, y),
+                "msg": f"雷達結果：{coord(x, y)} 周圍 3×3 範圍還有 {count} 格船"})
+        r.timeouts[p.name] = 0
+        self.next_turn(r)                       # 掃描要花掉這個回合
+        self.push_room(r)
+        return {"ok": True, "count": count, "at": coord(x, y), "target": target.name}
+
+    def cmd_cross(self, p, req):
+        """十字砲彈：中心加上下左右共 5 格同時開火，每局 1 次；命中任一格可繼續開火"""
+        ctx = self.attack_ctx(p, req)
+        if isinstance(ctx, dict):
+            return ctx
+        r, target, x, y = ctx
+        if p.items.get("cross", 0) <= 0:
+            return self.err("E_ITEM", "十字砲彈已經用過了（每局 1 次）")
+        cells = [(cx, cy) for cx, cy in ((x, y), (x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1))
+                 if 0 <= cx < SIZE and 0 <= cy < SIZE and (cx, cy) not in target.incoming]
+        if not cells:
+            return self.err("E_REPEAT", "十字範圍內的格子都已經打過了")
+        p.items["cross"] -= 1
+        self.room_event(r, {"event": "ITEM", "by": p.name, "item": "cross", "target": target.name,
+                            "at": coord(x, y), "msg": f"{p.name} 對 {target.name} 發射十字砲彈，中心 {coord(x, y)}"})
+        best = "miss"
+        for cx, cy in cells:
+            res, _ = self.resolve_shot(r, p, target, cx, cy)
+            if res == "sunk" or (res == "hit" and best == "miss"):
+                best = res
+        again = self.after_attack(r, p, target, best)
+        return {"ok": True, "result": best, "at": coord(x, y), "target": target.name,
+                "cells": [coord(cx, cy) for cx, cy in cells], "again": again}
+
+    def cmd_leaderboard(self, p, req):
+        return {"ok": True, "rows": self.store.leaderboard(10), "mine": self.store.stats_of(p.name)}
 
     def cmd_chat(self, p, req):
         r = p.room
@@ -634,7 +782,7 @@ class Server:
             return self.err("E_PHASE", "對局結束後才能再來一局")
         r.rematch.add(p)
         present = [q for q in r.active() if q.online]
-        if len(present) >= MIN_PLAYERS and all(q in r.rematch for q in present):
+        if len(present) >= r.min_players() and all(q in r.rematch for q in present):
             r.players = present
             log.info("[ROOM] %s 再來一局", r.code)
             self.start_placing(r)
@@ -697,12 +845,17 @@ class Server:
 
     # ------------------------------------------------------------ 連線
     def client_thread(self, conn):
-        reader = LineReader(conn.sock)
+        """TCP 連線：用 LineReader 把位元組串流切成一行一則的 JSON"""
+        self.serve_conn(conn, LineReader(conn.sock).read_lines)
+
+    def serve_conn(self, conn, read_lines):
+        """所有連線共用的收發迴圈（TCP 與網頁 WebSocket 走同一套遊戲邏輯）。
+        read_lines() 回傳一批訊息字串；連線關閉回傳 None。"""
         with self.lock:
             self.conns.add(conn)
         try:
             while True:
-                lines = reader.read_lines()
+                lines = read_lines()
                 if lines is None:
                     break
                 conn.last_seen = time.time()
@@ -779,7 +932,7 @@ class Server:
                 pass
 
     # ------------------------------------------------------------ 啟動
-    def start(self, host="0.0.0.0", port=DEFAULT_PORT):
+    def start(self, host="0.0.0.0", port=DEFAULT_PORT, web_port=None):
         """綁定 Port（失敗會丟出 OSError），再於背景執行緒接受連線。GUI 的「我當主機」也用這個。"""
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)        # IPv4 + TCP
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -793,6 +946,13 @@ class Server:
         threading.Thread(target=self.ticker, daemon=True).start()
         threading.Thread(target=self.discovery, daemon=True).start()
         threading.Thread(target=self.accept_loop, args=(srv,), daemon=True).start()
+        if web_port:
+            from web import WebServer
+            try:
+                self.web = WebServer(self, host, web_port)
+                self.web.start()
+            except OSError as e:
+                log.warning("[WEB ] 無法開啟網頁 Port %d（%s），網頁版不可用", web_port, e)
         return srv
 
     def accept_loop(self, srv):
@@ -842,10 +1002,13 @@ def main():
     ap.add_argument("--turn", type=int, default=30, help="每回合秒數")
     ap.add_argument("--grace", type=int, default=30, help="斷線保留秒數")
     ap.add_argument("--log", default="battleship_server.log")
+    ap.add_argument("--web-port", type=int, default=int(os.environ.get("PORT", 8080)),
+                    help="網頁版（HTTP＋WebSocket）Port；雲端平台會用環境變數 PORT 指定，0 表示不開")
+    ap.add_argument("--db", default=os.environ.get("BATTLESHIP_DB", "battleship.db"), help="SQLite 資料庫檔案")
     a = ap.parse_args()
     setup_logging(a.log)
     try:
-        Server(a.turn, a.grace).start(a.host, a.port)
+        Server(a.turn, a.grace, db_path=a.db).start(a.host, a.port, a.web_port or None)
     except OSError as e:
         log.error("無法使用 Port %d：%s（是否已經有 Server 在跑？）", a.port, e)
         sys.exit(1)

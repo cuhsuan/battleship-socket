@@ -3,3 +3,5 @@ __pycache__/
 *.log
 .battleship_session.json
 .DS_Store
+battleship.db
+*.db-journal

@@ -47,6 +47,7 @@ SUNK = "#7c1d29"
 MISS_BG = "#26495c"     # 未命中格：整格變色
 SHIP = "#4c6878"
 SHIP_EDGE = "#8db0bf"
+WEB_PORT = 8080                # 「我當主機」時一起開的網頁版 Port
 SESSION_FILE = os.path.join(os.path.expanduser("~"), ".battleship_session.json")   # 記住登入憑證，程式重開也能回到對局
 PHASE_ZH = {"WAITING": "等待玩家", "PLACING": "佈陣中", "BATTLE": "交戰中", "OVER": "已結束"}
 
@@ -199,6 +200,7 @@ class App:
         self.over_at = 0.0
         self.colors = {}
         self.cover = False           # 遮住我的船（防偷看）
+        self.tool = "fire"           # 目前選的攻擊方式：fire／radar／cross
         self.show_side = True        # 戰況欄開／關
         self.side_w = 260            # 戰況欄寬度（可拖曳分隔線調整）
         self.emotes = []             # (from, kind, t0)
@@ -443,14 +445,15 @@ class App:
             srvmod.setup_logging("battleship_server.log", handler=h)
             s = srvmod.Server(30, 30)
             try:
-                s.start("0.0.0.0", port)
+                s.start("0.0.0.0", port, WEB_PORT)          # 同時開網頁版，手機用瀏覽器就能加入
             except OSError as e:
                 srvmod.log.removeHandler(h)
                 return self.conn_msg.config(text=f"無法在 Port {port} 開 Server：{e}\n（可能已經有 Server 在跑了，直接用自動搜尋連它即可）", fg=HIT)
             self.hosting = s
             self.srv_wrap.pack(side="left", fill="both", expand=True, padx=(10, 0))
             ips = srvmod.local_ips()
-            self.host_chip.config(text=f"★ 主機  {ips[0]}:{port}")
+            web = f"　手機：http://{ips[0]}:{WEB_PORT}" if getattr(s, "web", None) else ""
+            self.host_chip.config(text=f"★ 主機  {ips[0]}:{port}{web}")
             self.host_chip.pack(side="left", padx=14, pady=(6, 0))
         self.connect_to("127.0.0.1", self.hosting.port)
 
@@ -497,6 +500,8 @@ class App:
             c = card("建立房間", f"最多 {MAX_PLAYERS} 人；滿 2 人房主就能直接開始")
             FlatButton(c, "建立房間", lambda: self.send({"cmd": "CREATE", "capacity": MAX_PLAYERS}),
                        color=WARN, font=self.f["bb"], pady=8).pack(fill="x")
+            FlatButton(c, "建立 2v2 組隊房間（需 4 人，可加機器人）", lambda: self.send({"cmd": "CREATE", "mode": "2v2"}),
+                       font=self.f["b"], pady=6).pack(fill="x", pady=(6, 0))
             c = card("快速配對", "和其他正在配對的玩家 1 對 1")
             self.btn_match = FlatButton(c, "開始配對", lambda: None, font=self.f["bb"], pady=8)
             self.btn_match.pack(fill="x")
@@ -791,13 +796,15 @@ class App:
                 tag = "　斷線"
             elif st["phase"] == "PLACING":
                 tag = "　✓" if b["ready"] else "　佈陣中"
-            tt = (("▶ " if turn else ("◎ " if targeted else "")) + name + ("（你）" if name == st["you"] else "") + tag)
+            team = f"[{b['team'] + 1}隊] " if st.get("mode") == "2v2" and b.get("team") is not None else ""
+            tt = (("▶ " if turn else ("◎ " if targeted else "")) + team + name + ("（你）" if name == st["you"] else "") + tag)
             if tt != th["tt"]:
                 th["title"].config(text=tt, fg=MUTED if (b["left"] or not b["alive"]) else self.colors.get(name, TEXT))
                 th["tt"] = tt
 
         key = (st["phase"], me.get("ready"), me.get("alive"), tuple(st.get("rematch", [])),
-               len(self.place) == len(FLEET), st.get("owner"), self.dir, self.cover,
+               len(self.place) == len(FLEET), st.get("owner"), self.dir, self.cover, self.tool,
+               tuple(sorted(me.get("items", {}).items())),
                tuple((b["name"], b["online"], b["alive"], b["left"]) for b in st["boards"]))
         if key == self.ui_key:
             return
@@ -828,6 +835,17 @@ class App:
             r0.pack(fill="x", pady=2)
             btn(r0, "◐ 顯示我的船" if self.cover else "◑ 遮住我的船（防偷看）", self.toggle_cover,
                 WARN if self.cover else CARD, "#04110e" if self.cover else TEXT)
+        if is_player and ph == "BATTLE" and me.get("alive"):
+            ri = tk.Frame(self.ctrl, bg=BG)
+            ri.pack(fill="x", pady=2)
+            items = me.get("items", {})
+            for tid, label in (("fire", "單發"), ("radar", "雷達掃描"), ("cross", "十字砲彈")):
+                n = items.get(tid)
+                on = self.tool == tid
+                b = btn(ri, label + (f"（{n}）" if n is not None else ""), lambda t=tid: self.set_tool(t),
+                        ACCENT if on else CARD, "#04110e" if on else TEXT)
+                if n is not None and n <= 0:
+                    b.set_enabled(False)
         if is_player and ph == "WAITING" and st["owner"] == st["you"] and len(active) < st["capacity"]:
             rb = tk.Frame(self.ctrl, bg=BG)
             rb.pack(fill="x", pady=2)
@@ -835,7 +853,7 @@ class App:
         row = tk.Frame(self.ctrl, bg=BG)
         row.pack(fill="x", pady=2)
         if is_player:
-            if ph == "WAITING" and st["owner"] == st["you"] and len(active) >= 2:
+            if ph == "WAITING" and st["owner"] == st["you"] and len(active) >= (4 if st.get("mode") == "2v2" else 2):
                 btn(row, f"開始遊戲（{len(active)} 人）", lambda: self.send({"cmd": "START"}), ACCENT, "#04110e")
             if ph == "OVER":
                 if st["you"] in st.get("rematch", []):
@@ -864,6 +882,10 @@ class App:
             self.body_pw.add(side, minsize=180, width=self.side_w, stretch="never")
         self.show_side = not self.show_side
         self.btn_side.config(text="◧ 戰況：開" if self.show_side else "◧ 戰況：關")
+
+    def set_tool(self, t):
+        """選道具：雷達（回報 3×3 內剩幾格船，用掉回合）／十字砲彈（5 格齊發）。各每局 1 次"""
+        self.tool = "fire" if self.tool == t else t
 
     def toggle_cover(self):
         self.cover = not self.cover
@@ -927,7 +949,9 @@ class App:
                 self.select_ship(used[c])
         elif c and st["phase"] == "BATTLE" and st["role"] == "player" and view != st["you"]:
             # 不在本地擋「沒輪到你」或「重複」，交給 Server 判定，影片才看得到 Server 的驗證
-            self.send({"cmd": "FIRE", "target": view, "x": c[0], "y": c[1]})
+            cmd = {"fire": "FIRE", "radar": "RADAR", "cross": "CROSS"}[self.tool]
+            self.send({"cmd": cmd, "target": view, "x": c[0], "y": c[1]})
+            self.tool = "fire"
 
     def chat(self):
         t = self.e_chat.get().strip()
@@ -1284,7 +1308,7 @@ class App:
 
         # 結束時的大橫幅
         if ph == "OVER" and self.over_at and now > self.over_at + self.FLIGHT:
-            win = st.get("winner") == me and st["role"] == "player"
+            win = me in st.get("winners", []) and st["role"] == "player"
             bc = ACCENT if win else (HIT if st["role"] == "player" else WARN)
             txt = "勝利！" if win else f"{st.get('winner') or '無人'} 獲勝"
             P.rrect(self.BIG_W / 2 - 170, y0 + size / 2 - 44, self.BIG_W / 2 + 170, y0 + size / 2 + 44, 18,
@@ -1344,7 +1368,7 @@ class App:
                 cv.create_arc(4, 4, 42, 42, start=90, extent=359.9 * frac, style="arc", outline=c, width=5)
                 cv.create_text(23, 23, text=str(int(math.ceil(rem))), fill=TEXT, font=self.f["mb"])
         else:
-            if st.get("winner") == st["you"]:
+            if st["you"] in st.get("winners", []):
                 txt, col = "勝利！", ACCENT
             elif spectator or not st.get("winner"):
                 txt, col = f"結束：{st.get('winner') or '無人'} 獲勝", ACCENT
@@ -1529,13 +1553,18 @@ class App:
             self.log(tag, f"{m['from']}{'（觀戰）' if m.get('role') == 'spectator' else ''}：{m['text']}")
         elif ev == "GAME_OVER":
             self.over_at = time.time()
-            win = m["winner"] == me
+            win = me in m.get("winners", [])
 
             def done():          # 等最後一發砲彈落地再宣布
                 self.log("me" if win else "err", f"★ {m['winner']} 獲勝", "muted", f"  {m['reason']}")
                 self.show_toast("勝利！" if win else "對局結束", f"{m['winner']} 獲勝：{m['reason']}", ACCENT if win else HIT)
                 self.bell()
             self.root.after(int(self.FLIGHT * 1000) + 80, done)
+        elif ev == "RADAR":
+            self.log("me", "◎ " + m["msg"])
+            self.show_toast("雷達結果", m["msg"], ACCENT)
+        elif ev == "ITEM":
+            self.log("sys", m["msg"])
         elif ev == "ELIMINATED":
             def out():
                 self.log("err", f"✕ {m['msg']}")
