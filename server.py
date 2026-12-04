@@ -116,6 +116,7 @@ class Room:
 class Conn:
     def __init__(self, sock, addr):
         self.sock, self.addr = sock, addr
+        self.local = addr[0] in ("127.0.0.1", "::1")     # 從主機本機連進來（只有主機能清除排行榜）
         self.player = None
         self.alive = True
         self.lock = threading.Lock()
@@ -808,6 +809,14 @@ class Server:
         return {"ok": True, "result": best, "at": coord(x, y), "target": target.name,
                 "cells": [coord(cx, cy) for cx, cy in cells], "again": again}
 
+    def cmd_reset_leaderboard(self, p, req):
+        """清除排行榜：只有主機本機的連線可以做（從別台電腦連進來的人會被拒絕）"""
+        if not getattr(p.conn, "local", False):
+            return self.err("E_OWNER", "只有主機電腦本機可以清除排行榜")
+        n = self.store.clear_leaderboard()
+        log.info("[DB  ] %s 清除排行榜（刪除 %d 局紀錄）", p.name, n)
+        return {"ok": True, "deleted": n, "rows": [], "mine": self.store.stats_of(p.name)}
+
     def cmd_leaderboard(self, p, req):
         return {"ok": True, "rows": self.store.leaderboard(10), "mine": self.store.stats_of(p.name)}
 
@@ -1063,7 +1072,12 @@ def main():
     ap.add_argument("--web-port", type=int, default=int(os.environ.get("PORT", 8080)),
                     help="網頁版（HTTP＋WebSocket）Port；雲端平台會用環境變數 PORT 指定，0 表示不開")
     ap.add_argument("--db", default=os.environ.get("BATTLESHIP_DB", "battleship.db"), help="SQLite 資料庫檔案")
+    ap.add_argument("--reset-leaderboard", action="store_true", help="清除排行榜（保留帳號）後結束")
     a = ap.parse_args()
+    if a.reset_leaderboard:
+        n = dbmod.Store(a.db).clear_leaderboard()
+        print(f"已清除排行榜：刪除 {n} 局紀錄（{a.db}）")
+        return
     setup_logging(a.log)
     try:
         Server(a.turn, a.grace, db_path=a.db).start(a.host, a.port, a.web_port or None)

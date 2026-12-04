@@ -90,6 +90,14 @@ class Store:
                 [(mid, r["name"], int(r["won"]), r["shots"], r["hits"], r["ships_left"]) for r in rows])
         return mid
 
+    def clear_leaderboard(self):
+        """清除排行榜：刪掉所有對局紀錄，帳號（暱稱與憑證）保留。回傳刪掉幾局"""
+        with self.lock, self.db:
+            n = self.db.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+            self.db.execute("DELETE FROM match_players")
+            self.db.execute("DELETE FROM matches")
+        return n
+
     def leaderboard(self, limit=10):
         with self.lock:
             rs = self.db.execute(

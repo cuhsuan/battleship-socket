@@ -122,8 +122,13 @@ class Launcher:
         self.e_ip.bind("<Return>", lambda e: self.manual())
         self.button(c3, "連線", self.manual, "#38bdf8", "#04110e").pack(fill="x", pady=(8, 0))
 
-        tk.Label(root, text="遊戲會用 Edge／Chrome 的應用程式視窗打開；這個視窗可以留著，再開一個遊戲視窗就能一台電腦測兩位玩家。",
-                 font=self.f["s"], fg=DIM, bg=BG, wraplength=720, justify="left").pack(fill="x", padx=20, pady=(4, 12))
+        foot = tk.Frame(root, bg=BG)
+        foot.pack(fill="x", padx=20, pady=(4, 12))
+        tk.Label(foot, text="遊戲會用 Edge／Chrome 的應用程式視窗打開；再按一次就能多開一個視窗，一台電腦測兩位玩家。",
+                 font=self.f["s"], fg=DIM, bg=BG, wraplength=560, justify="left").pack(side="left", fill="x", expand=True)
+        rb = tk.Label(foot, text="清除排行榜", font=self.f["s"], bg="#3a1d1d", fg="#ffb4aa", padx=10, pady=5, cursor="hand2")
+        rb.pack(side="right")
+        rb.bind("<Button-1>", lambda e: self.reset_leaderboard())
 
         threading.Thread(target=self.search_loop, daemon=True).start()
         root.after(200, self.pump)
@@ -225,6 +230,22 @@ class Launcher:
                                        f"（遊戲裡右上角「分享」有 QR Code）\n關掉這個視窗，Server 就會停止。", fg=TEAL)
         self.go("localhost", WEB_PORT)
 
+    def reset_leaderboard(self):
+        """清除這台電腦 Server 的排行榜（battleship.db 裡的對局紀錄；帳號保留）"""
+        from tkinter import messagebox
+        if not messagebox.askyesno("清除排行榜", "確定要清除這台電腦的排行榜嗎？\n所有對局紀錄都會刪除（帳號保留），無法復原。"):
+            return
+        try:
+            if self.hosting:
+                n = self.hosting.store.clear_leaderboard()
+            else:
+                import db as dbmod
+                n = dbmod.Store(os.environ.get("BATTLESHIP_DB", "battleship.db")).clear_leaderboard()
+        except Exception as e:                      # 例如資料庫檔案被鎖住
+            self.status.config(text=f"清除失敗：{e}", fg=RED)
+            return
+        self.status.config(text=f"已清除排行榜（刪除 {n} 局紀錄）", fg=TEAL)
+
     def close(self):
         if self.hosting:
             from tkinter import messagebox
@@ -234,6 +255,7 @@ class Launcher:
 
 
 def main():
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))     # 和 Server 用同一個 battleship.db
     root = tk.Tk()
     Launcher(root)
     root.mainloop()

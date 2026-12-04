@@ -54,12 +54,15 @@ with sync_playwright() as pw:
                 cells = p.query_selector_all("#bigBoard .cell:not(.done)")
                 if cells:
                     try:
-                        random.choice(cells).click(); p.click("#tools button.primary")
+                        random.choice(cells).click(timeout=2000); p.click("#tools button.primary", timeout=2000)
                     except Exception: pass
         if step == 20:
             A.screenshot(path=f"{OUT}/en_battle.png"); left = cjk_left(A)
             check(not left, f"交戰畫面沒有中文 {left[:5]}")
-    time.sleep(1)
+    time.sleep(1.5)
+    check(any("VICTORY" in p.inner_text("#winTitle") for p in pages), "英文獲勝彈窗")
+    for p in pages:
+        if p.is_visible("#winBox"): p.click("#winClose")
     left = cjk_left(A) + cjk_left(B)
     check(not left, f"結束畫面（含戰況紀錄）沒有中文 {left[:5]}")
     A.screenshot(path=f"{OUT}/en_over.png")

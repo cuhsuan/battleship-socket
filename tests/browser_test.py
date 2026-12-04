@@ -60,7 +60,7 @@ with sync_playwright() as pw:
         if use == "雷達掃描": p.click("#tools button:has-text('雷達掃描')")
         if use == "十字砲彈": p.click("#tools button:has-text('十字砲彈')")
         p.click("#bigBoard .cell >> nth=%d" % (hash(time.time()) % 100))
-        p.click("#tools button.primary")
+        p.click("#tools button.primary", timeout=2000)
     used = {0: set(), 1: set()}
     shots = 0
     for step in range(400):
@@ -75,24 +75,26 @@ with sync_playwright() as pw:
                 if use:
                     used[i].add(use)
                     if i == 0 and use == "雷達掃描":
-                        p.click("#tools button:has-text('雷達掃描')"); p.click("#bigBoard .cell >> nth=45"); p.screenshot(path=f"{OUT}/5_radar_pick.png"); p.click("#tools button.primary")
+                        p.click("#tools button:has-text('雷達掃描')"); p.click("#bigBoard .cell >> nth=45"); p.screenshot(path=f"{OUT}/5_radar_pick.png"); p.click("#tools button.primary", timeout=2000)
                         time.sleep(0.3); p.screenshot(path=f"{OUT}/5_radar_done.png"); continue
                     if i == 1 and use == "十字砲彈":
                         p.click("#tools button:has-text('十字砲彈')"); p.hover("#bigBoard .cell >> nth=55"); p.screenshot(path=f"{OUT}/6_cross_hover.png")
-                        p.click("#bigBoard .cell >> nth=55"); p.click("#tools button.primary"); time.sleep(0.3); p.screenshot(path=f"{OUT}/6_cross_done.png"); continue
+                        p.click("#bigBoard .cell >> nth=55"); p.click("#tools button.primary", timeout=2000); time.sleep(0.3); p.screenshot(path=f"{OUT}/6_cross_done.png"); continue
                 try:
                     cells = p.query_selector_all("#bigBoard .cell:not(.done)")
                     if not cells: continue
                     import random
-                    random.choice(cells).click()
+                    random.choice(cells).click(timeout=2000)
                     if use: p.click(f"#tools button:has-text('{use}')")
-                    p.click("#tools button.primary"); shots += 1
+                    p.click("#tools button.primary", timeout=2000); shots += 1
                 except Exception as e:
                     pass
         if step == 60:
             A.screenshot(path=f"{OUT}/7_mid_A.png")
     check(True, "一路打到對局結束（%d 次點擊）" % shots)
-    time.sleep(0.5)
+    time.sleep(1.5)
+    for p in pages:
+        if p.is_visible("#winBox"): p.click("#winClose")
     A.screenshot(path=f"{OUT}/8_over_A.png"); B.screenshot(path=f"{OUT}/8_over_B.png")
     over = [p.inner_text("#banner") for p in pages]
     check(any("你贏了" in o for o in over), f"有人贏了：{over[0][:30]} / {over[1][:30]}")

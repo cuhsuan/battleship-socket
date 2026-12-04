@@ -28,7 +28,7 @@ header .sp{flex:1}
 .pill.ok{color:var(--teal);border-color:#14584f}.pill.bad{color:var(--red);border-color:#7a2f2f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px}
 .pill.ok .dot{background:var(--teal)}.pill.bad .dot{background:var(--red)}
-main{max-width:1180px;margin:0 auto;padding:16px}
+main{max-width:1240px;margin:0 auto;padding:12px 16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
 .card h2,.card h3{margin:0 0 10px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -54,15 +54,15 @@ table.lb tr.me td{background:#0f3340}
 /* 房間 */
 .roomgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
 @media(max-width:900px){.roomgrid{grid-template-columns:1fr}}
-.topline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.topline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .code{font:700 20px ui-monospace,Consolas,monospace;color:var(--amber);background:#1d1a08;border:1px solid #5b4a10;border-radius:6px;padding:2px 10px}
-.banner{border-radius:8px;padding:10px 14px;margin-bottom:10px;font-weight:700;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.banner{border-radius:8px;padding:7px 14px;margin-bottom:8px;min-height:40px;font-weight:700;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .banner.mine{background:#0d3a35;border-color:var(--teal);color:#b8fff4}
 .banner.aim{background:#3a1d1d;border-color:#9a3a30;color:#ffb4aa}
 .banner.over{background:#3a2e0d;border-color:var(--amber);color:#ffe9a8}
 .banner .sp{flex:1}
 .timer{font:700 20px ui-monospace,Consolas,monospace;min-width:2.2em;text-align:right}
-.boardwrap{width:min(100%,560px);margin:0 auto}
+.boardwrap{width:min(100%,560px);max-width:100%;margin:0 auto}
 .board{--pc:#38bdf8;display:grid;grid-template-columns:1.5em repeat(10,1fr);gap:2px;padding:8px;border-radius:12px;user-select:none;touch-action:manipulation;
   background:color-mix(in srgb,var(--pc) 42%,#06121c);border:1px solid color-mix(in srgb,var(--pc) 70%,#000)}
 .board.small{grid-template-columns:repeat(10,1fr);gap:1px;padding:4px;border-radius:6px}
@@ -80,7 +80,9 @@ table.lb tr.me td{background:#0f3340}
 .cell.sel{outline:2px solid var(--teal);outline-offset:-2px;background:color-mix(in srgb,var(--pc) 55%,#0a1a27)}
 .cell.pv{background:color-mix(in srgb,var(--pc) 60%,#0a1a27)}
 .cell.plc,.cell.plcbad{z-index:3}
-.cell.plc{background:#9fb2c2cc}.cell.plcbad{background:#d0484bcc}
+/* 佈陣預覽：半透明，疊在已放好的船上也看得到底下的船（!important 蓋過淺色主題的格子底色） */
+.board .cell.plc{background:color-mix(in srgb,var(--pc) 30%,#9fb2c2 70%)!important;opacity:.75}
+.board .cell.plcbad{background:#e5484d!important;opacity:.55}
 /* 船艦圖形：用 grid 跨格疊在格子上 */
 .shipshape{z-index:2;pointer-events:none;position:relative}
 .shipshape svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -101,9 +103,9 @@ table.lb tr.me td{background:#0f3340}
 .cell.f-hit{animation:boom .6s ease-out;z-index:3}.cell.f-miss{animation:splash .7s ease-out}
 @keyframes shake{0%,100%{transform:none}25%{transform:translate(-4px,2px)}75%{transform:translate(4px,-2px)}}
 .board.shake{animation:shake .25s 2}
-.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .tools button.on{background:var(--teal);color:#021a17;border-color:var(--teal);font-weight:700}
-.tray{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 0 10px}
+.tray{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 6px}
 .shipchip{display:flex;align-items:center;gap:2px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);font-size:12px;cursor:default}
 .shipchip i{display:inline-block;width:9px;height:9px;background:#9db4c6;border-radius:2px}
 .shipchip.dead{opacity:.35;text-decoration:line-through}
@@ -147,7 +149,27 @@ header button{white-space:nowrap;padding:.4em .8em}
 .stepper{display:inline-flex;align-items:center;gap:6px}
 .stepper button{padding:.2em .7em}
 .stepper b{min-width:1.4em;text-align:center;font:700 16px ui-monospace,Consolas,monospace}
-#setCard{margin-bottom:12px}
+#setCard{margin-bottom:10px}
+#setCard.compact{padding:8px 14px}
+#setCard.compact > :not(h3){display:none}
+#setCard.compact h3{margin:0!important;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#setToggle{padding:.2em .7em;font-size:12px;margin-left:auto}
+/* 獲勝彈窗 */
+#winBox{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:70;padding:16px;overflow:hidden}
+#winBox .card{position:relative;max-width:420px;width:100%;text-align:center;padding:26px 22px 20px;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+#winBox.win .card{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 20px 60px #0008}
+#winBox.lose .card{border-color:var(--red)}
+#winIcon{font-size:56px;line-height:1}
+#winTitle{font-size:34px;margin:8px 0 4px;letter-spacing:2px}
+#winBox.win #winTitle{color:var(--amber)}#winBox.lose #winTitle{color:var(--red)}
+#winSub{margin-bottom:12px}
+.winStats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 16px}
+.winStats div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 2px}
+.winStats b{display:block;font:800 20px ui-monospace,Consolas,monospace}
+.winStats span{font-size:11px;color:var(--dim)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:71;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 #shareBox{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
 #shareBox .card{max-width:380px;width:100%;text-align:center}
 #shareBox canvas{width:min(260px,70vw);height:auto;image-rendering:pixelated;border-radius:8px;margin:6px auto 10px;display:block}
@@ -157,9 +179,9 @@ header button{white-space:nowrap;padding:.4em .8em}
 /* 砲彈與砲台 */
 .shell{position:fixed;left:0;top:0;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#fbbf24 40%,#b45309);box-shadow:0 0 12px #fbbf24;z-index:20;pointer-events:none}
 .boardwrap{position:relative}
-#cannon{position:relative;height:46px;margin-top:-4px;display:flex;justify-content:center;pointer-events:none}
-#cannon .base{position:absolute;bottom:0;width:46px;height:24px;border-radius:24px 24px 6px 6px;background:var(--pc,#38bdf8);border:2px solid #0006}
-#cannon .barrel{position:absolute;bottom:14px;width:12px;height:38px;border-radius:5px;background:#3b4653;border:2px solid #0008;transform-origin:50% 100%;transition:transform .15s}
+#cannon{position:relative;height:34px;margin-top:-2px;display:flex;justify-content:center;pointer-events:none}
+#cannon .base{position:absolute;bottom:0;width:42px;height:20px;border-radius:24px 24px 6px 6px;background:var(--pc,#38bdf8);border:2px solid #0006}
+#cannon .barrel{position:absolute;bottom:12px;width:11px;height:30px;border-radius:5px;background:#3b4653;border:2px solid #0008;transform-origin:50% 100%;transition:transform .15s}
 #cannon .lbl{position:absolute;bottom:2px;left:calc(50% + 32px);font-size:12px;color:var(--dim);white-space:nowrap}
 /* 底部抽屜：封包監看＋Server 日誌 */
 #drawer{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:160px;background:var(--panel);border-top:1px solid var(--line);z-index:15;display:grid;grid-template-columns:1fr;gap:0}
@@ -260,7 +282,8 @@ body.drawer-open main{padding-bottom:36vh}
       <div class="rooms" id="roomList"></div>
     </div>
     <div class="card">
-      <h2 data-en="Leaderboard">排行榜</h2>
+      <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 data-en="Leaderboard" style="margin:0">排行榜</h2>
+        <button id="btnResetLb" class="warn hidden" data-en="Clear leaderboard" title="只有主機看得到這個按鈕">清除排行榜</button></div>
       <div class="muted" id="myStats" style="margin-bottom:8px"></div>
       <table class="lb"><thead><tr><th>#</th><th data-en="Name">暱稱</th><th data-en="W">勝</th><th data-en="G">場</th><th data-en="Win%">勝率</th><th data-en="Acc.">命中率</th></tr></thead><tbody id="lbBody"></tbody></table>
       <div class="muted" id="lbEmpty" style="margin-top:8px" data-en="No finished games yet. Results are stored in the server's SQLite database.">還沒有人打完一局，戰績會存在 Server 的 SQLite 資料庫。</div>
@@ -284,7 +307,7 @@ body.drawer-open main{padding-bottom:36vh}
   <div class="roomgrid">
     <div>
       <div id="setCard" class="card hidden">
-        <h3 style="margin-bottom:4px"><span data-en="Game settings">遊戲設定</span> <span class="muted" id="setWho" style="font-weight:400;font-size:13px"></span></h3>
+        <h3 style="margin-bottom:4px"><span data-en="Game settings">遊戲設定</span> <span class="muted" id="setWho" style="font-weight:400;font-size:13px"></span><button id="setToggle" class="hidden"></button></h3>
         <div class="setrow"><span class="lbl" data-en="Mode">模式</span><div class="seg" id="segRules"></div></div>
         <div id="specialRows">
           <div class="setrow"><span class="lbl" data-en="Turns">攻擊方式</span><div class="seg" id="segChain"></div></div>
@@ -306,7 +329,7 @@ body.drawer-open main{padding-bottom:36vh}
       </div>
       <div id="battlePane" class="hidden">
         <div class="tray" id="tray"></div>
-        <div class="boardwrap"><div id="bigBoard"></div><div id="cannon" class="hidden"><div class="barrel" id="barrel"></div><div class="base"></div><span class="lbl" id="cannonLbl"></span></div></div>
+        <div class="boardwrap" id="boardWrap"><div id="bigBoard"></div><div id="cannon" class="hidden"><div class="barrel" id="barrel"></div><div class="base"></div><span class="lbl" id="cannonLbl"></span></div></div>
         <div class="tools" id="tools"></div>
         <div class="help" style="text-align:center;margin-top:8px" id="toolHelp"></div>
       </div>
@@ -331,6 +354,19 @@ body.drawer-open main{padding-bottom:36vh}
       <button id="btnShareClose" data-en="Close">關閉</button>
     </div>
     <div class="help" style="margin-top:10px" data-en="Phones must be on the same Wi-Fi or hotspot as the host. Scan the QR code with the camera to open the game.">手機要和主機連同一個 Wi-Fi 或熱點，用相機掃 QR Code 就能直接開網頁加入。</div>
+  </div>
+</div>
+<div id="winBox" class="hidden">
+  <div class="card">
+    <div id="winIcon">🏆</div>
+    <h2 id="winTitle"></h2>
+    <div class="muted" id="winSub"></div>
+    <div class="winStats" id="winStats"></div>
+    <div class="row" style="justify-content:center">
+      <button class="go" id="winRematch" data-en="Rematch">再來一局</button>
+      <button id="winLobby" data-en="Back to lobby">回大廳</button>
+      <button id="winClose" data-en="View boards">看棋盤</button>
+    </div>
   </div>
 </div>
 <div id="drawer" class="hidden">
@@ -528,6 +564,7 @@ function render() {
 
 /* ---------------- 大廳 ---------------- */
 function renderLobby() {
+  $("btnResetLb").classList.toggle("hidden", !(siteInfo && siteInfo.is_host));
   const rooms = (LOBBY && LOBBY.rooms) || [];
   $("matchTip").textContent = matching ? L("配對中，等待其他玩家…（再按一次可以取消）", "Matching… waiting for another player (click again to cancel)") : (LOBBY ? L(`目前 ${LOBBY.online} 人在線`, `${LOBBY.online} online`) : "");
   $("btnMatch").textContent = matching ? L("取消配對", "Cancel") : L("快速配對", "Quick match");
@@ -671,7 +708,7 @@ function renderRoom() {
   $("waitPane").classList.toggle("hidden", ph !== "WAITING");
   $("battlePane").classList.toggle("hidden", ph === "WAITING");
   if (prevPhase !== ph) {
-    manual = false;
+    manual = false; setOpen = false;
     if (ph === "PLACING") { place = {ships: {}, pick: FLEET[0].id, dir: "H", ready: false}; $("bigBoard")._c = null; }
     if (ph === "BATTLE") { tool = "fire"; sel = null; viewName = null; $("bigBoard")._c = null; }
     if (ph === "OVER") { viewName = null; }
@@ -682,6 +719,7 @@ function renderRoom() {
   else renderBattle();
   renderThumbs();
   renderEmotes();
+  fitBoard();
 }
 
 function rulesText(s) {
@@ -689,6 +727,7 @@ function rulesText(s) {
   return L(`特殊模式 · ${s.chain ? "命中連續攻擊" : "輪流攻擊"} · 雷達 ${s.items.radar}／十字 ${s.items.cross}`,
            `Special · ${s.chain ? "hit = fire again" : "one shot per turn"} · radar ${s.items.radar} / cross ${s.items.cross}`);
 }
+let setOpen = false;
 function renderSettings() {
   const st = S, s = st.settings || {rules: "normal", chain: true, items: {radar: 0, cross: 0}};
   $("rulesTag").textContent = rulesText(s); $("rulesTag").className = "tag" + (s.rules === "special" ? " t2" : "");
@@ -696,10 +735,16 @@ function renderSettings() {
   $("setCard").classList.toggle("hidden", !show);
   if (!show) return;
   const owner = st.owner === st.you && amPlayer();
-  const sig = JSON.stringify([s, owner, st.phase, lang]);
+  // 佈陣、結束時收成一行，讓棋盤和按鈕留在同一個畫面；房主可以按「修改」展開
+  const compact = st.phase !== "WAITING" && !setOpen;
+  $("setCard").classList.toggle("compact", compact);
+  $("setToggle").classList.toggle("hidden", st.phase === "WAITING" || !owner);
+  $("setToggle").textContent = setOpen ? L("收合", "Collapse") : L("修改", "Edit");
+  const sig = JSON.stringify([s, owner, st.phase, lang, compact]);
   if ($("setCard").dataset.sig === sig) return;          // 沒變就不重畫（避免按鈕閃動）
   $("setCard").dataset.sig = sig;
-  $("setWho").textContent = owner ? L("（你是房主，開戰前都可以修改）", "(you are the host — editable until the battle starts)") : L(`（由房主 ${st.owner} 決定）`, `(set by host ${st.owner})`);
+  $("setWho").textContent = compact ? "· " + rulesText(s)
+    : owner ? L("（你是房主，開戰前都可以修改）", "(you are the host — editable until the battle starts)") : L(`（由房主 ${st.owner} 決定）`, `(set by host ${st.owner})`);
   const set = o => cmd("SETTINGS", o).then(err);
   const seg = (el, opts, cur, key) => {
     el.innerHTML = "";
@@ -862,6 +907,23 @@ function doAttack() {
   });
 }
 
+/* 讓棋盤、砲台、開火按鈕在同一個畫面裡，不用捲動：依視窗高度決定棋盤大小 */
+function fitBoard() {
+  const wrap = $("boardWrap");
+  if (!wrap || $("battlePane").classList.contains("hidden")) return;
+  const top = wrap.getBoundingClientRect().top + window.scrollY;
+  let below = 0;
+  for (const id of ["cannon", "tools", "toolHelp"]) {
+    const el = $(id);
+    if (el && !el.classList.contains("hidden")) { const cs = getComputedStyle(el); below += el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom); }
+  }
+  const drawer = $("drawer").classList.contains("hidden") ? 0 : $("drawer").offsetHeight;
+  const avail = window.innerHeight - drawer - top - below - 14;
+  const size = Math.max(260, Math.min(620, avail));
+  if (wrap.style.width !== size + "px") wrap.style.width = size + "px";
+}
+window.addEventListener("resize", () => { if (S) fitBoard(); });
+
 /* ---- 佈陣 ---- */
 function renderPlacing() {
   $("cannon").classList.add("hidden");
@@ -977,6 +1039,7 @@ const nm = n => `<b style="color:${colorOf(n)}">${esc(n)}</b>`;
 function onEvent(m) {
   switch (m.event) {
     case "SHOT": {
+      trackShot(m);
       const land = Date.now() + FLIGHT;                       // 砲彈落地後才揭曉結果
       landing[m.target + ":" + key(m.x, m.y)] = land;
       flashes[m.target + ":" + key(m.x, m.y)] = {t: land, result: m.result};
@@ -996,11 +1059,11 @@ function onEvent(m) {
     case "EMOTE": floatEmote(m); break;
     case "DRAW": logLine(L(esc(m.msg), "Draw order: " + m.cycle.concat(m.cycle[0]).map(esc).join(" → ")), "good"); break;
     case "SETTINGS": logLine(L(esc(m.msg), "Host settings: " + rulesText(m.settings)), "warn"); break;
-    case "MATCHED": logLine(L("人到齊了，開始佈陣", "Everyone's in — place your ships"), "good"); break;
+    case "MATCHED": myGame = {shots: 0, hits: 0, sunk: 0}; $("winBox").classList.add("hidden"); logLine(L("人到齊了，開始佈陣", "Everyone's in — place your ships"), "good"); break;
     case "ELIMINATED": logLine(L(esc(m.msg), `${nm(m.player)} was eliminated`), "bad"); break;
     case "TIMEOUT": logLine(L(esc(m.msg), `${nm(m.player)} timed out — turn skipped`), "bad"); break;
     case "OFFLINE": logLine(L(esc(m.msg), `${nm(m.player)} disconnected — waiting ${m.grace} s to reconnect`), "bad"); break;
-    case "GAME_OVER": logLine(L(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, `Game over — winner: ${esc((m.winners || []).join(" & ") || "none")}`), "good"); break;
+    case "GAME_OVER": setTimeout(() => showWin(m), FLIGHT + 350); logLine(L(`對局結束：${esc(m.winner || "無")}（${esc(m.reason || "")}）`, `Game over — winner: ${esc((m.winners || []).join(" & ") || "none")}`), "good"); break;
     default: if (m.msg) logLine(L(esc(m.msg), enEvent(m)), m.event === "AGAIN" ? "warn" : "");
   }
 }
@@ -1032,6 +1095,46 @@ function aimBarrel(x, y) {
   const ang = Math.atan2(cr.left + cr.width / 2 - (cn.left + cn.width / 2), cn.bottom - (cr.top + cr.height / 2)) * 180 / Math.PI;
   $("barrel").style.transform = `rotate(${Math.max(-70, Math.min(70, ang))}deg)`;
 }
+/* 本局自己的統計（給獲勝彈窗用） */
+let myGame = {shots: 0, hits: 0, sunk: 0};
+function trackShot(m) {
+  if (!S || m.by !== S.you) return;
+  myGame.shots++; if (m.result !== "miss") myGame.hits++; if (m.result === "sunk") myGame.sunk++;
+}
+function showWin(m) {
+  if (!S) return;
+  const winners = m.winners || [], player = amPlayer(), won = player && winners.includes(S.you);
+  const box = $("winBox");
+  box.className = won ? "win" : player ? "lose" : "";
+  $("winIcon").textContent = won ? "🏆" : player ? "⚓" : "🎖️";
+  $("winTitle").textContent = won ? L("勝利！", "VICTORY!") : player ? L("落敗", "DEFEAT") : L("對局結束", "GAME OVER");
+  const team = S.mode === "2v2" && winners.length ? (board(winners[0]) || {}).team : null;
+  const wtxt = winners.length ? winners.join(L("、", " & ")) : L("無", "none");
+  $("winSub").innerHTML = (team != null ? L(`第 ${team + 1} 隊獲勝：`, `Team ${team + 1} wins: `) : L("勝方：", "Winner: ")) +
+    winners.map(n => `<b style="color:${colorOf(n)}">${esc(n)}</b>`).join(L("、", " & ") ) + (winners.length ? "" : wtxt) +
+    (lang === "zh" && m.reason ? `<div style="margin-top:4px">${esc(m.reason)}</div>` : "");
+  const me = board(S.you);
+  const acc = myGame.shots ? Math.round(100 * myGame.hits / myGame.shots) : 0;
+  $("winStats").innerHTML = player ? [[myGame.shots, L("開火", "Shots")], [myGame.hits, L("命中", "Hits")], [acc + "%", L("命中率", "Accuracy")],
+    [myGame.sunk, L("擊沉", "Sunk")]].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("") : "";
+  $("winStats").classList.toggle("hidden", !player);
+  $("winRematch").classList.toggle("hidden", !player);
+  box.classList.remove("hidden");
+  if (won) confetti();
+}
+function confetti() {
+  const cols = ["#fbbf24", "#2dd4bf", "#ff6b5b", "#38bdf8", "#a78bfa", "#4ade80"];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement("div"); c.className = "confetti";
+    c.style.left = Math.random() * 100 + "vw"; c.style.background = cols[i % cols.length];
+    c.style.animationDuration = (1.8 + Math.random() * 1.6) + "s"; c.style.animationDelay = Math.random() * .5 + "s";
+    document.body.append(c); setTimeout(() => c.remove(), 4200);
+  }
+}
+$("winRematch").onclick = () => { $("winBox").classList.add("hidden"); cmd("REMATCH").then(err); };
+$("winLobby").onclick = () => { $("winBox").classList.add("hidden"); cmd("LEAVE").then(err); $("log").innerHTML = ""; };
+$("winClose").onclick = () => $("winBox").classList.add("hidden");
+$("winBox").onclick = e => { if (e.target.id === "winBox") $("winBox").classList.add("hidden"); };
 function enEvent(m) {
   const who = m.player ? nm(m.player) : (m.by ? nm(m.by) : "");
   switch (m.event) {
@@ -1071,7 +1174,7 @@ setInterval(() => {
 let siteInfo = null;
 const joinRoom = new URLSearchParams(location.search).get("room");     // 從邀請連結進來：登入後自動加入這個房間
 let joinPending = joinRoom && /^\d{4}$/.test(joinRoom) ? joinRoom : null;
-fetch("/api/info").then(r => r.json()).then(d => { siteInfo = d; }).catch(() => {});
+fetch("/api/info").then(r => r.json()).then(d => { siteInfo = d; if (loggedIn && !S) renderLobby(); }).catch(() => {});
 function baseUrl() {
   const h = location.hostname;
   const local = h === "localhost" || h === "::1" || h === "[::1]" || /^127\./.test(h);
@@ -1108,7 +1211,17 @@ function tryAutoJoin() {
   });
 }
 
+$("btnResetLb").onclick = () => {
+  if (!confirm(L("確定要清除排行榜嗎？所有對局紀錄都會刪除（帳號保留），無法復原。", "Clear the leaderboard? All match records will be deleted (accounts are kept). This can't be undone."))) return;
+  cmd("RESET_LEADERBOARD").then(r => {
+    if (!r.ok) return err(r);
+    toast(L(`已清除排行榜（刪除 ${r.deleted} 局）`, `Leaderboard cleared (${r.deleted} matches deleted)`), true);
+    refreshLeaderboard();
+  });
+};
+
 /* 封包監看抽屜 */
+$("setToggle").onclick = () => { setOpen = !setOpen; $("setCard").dataset.sig = ""; render(); };
 $("btnPackets").onclick = () => {
   pktOpen = !pktOpen;
   $("drawer").classList.toggle("hidden", !pktOpen);
@@ -1117,6 +1230,7 @@ $("btnPackets").onclick = () => {
   const host = !!(siteInfo && siteInfo.is_host);
   $("hostLog").classList.toggle("hidden", !host); $("drawer").classList.toggle("two", host);
   if (pktOpen) { drawPkts(); pollServerLog(); }
+  if (S) fitBoard();
 };
 
 /* 語言／主題切換（記在瀏覽器） */

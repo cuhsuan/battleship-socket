@@ -36,6 +36,7 @@ class WebConn:
     def __init__(self, sock, addr):
         self.sock, self.addr = sock, addr
         self.player = None
+        self.local = False
         self.alive = True
         self.lock = threading.Lock()
         self.last_seen = time.time()
@@ -119,6 +120,11 @@ class WebConn:
                 return None
             if fin:
                 return [parts.decode("utf-8", errors="replace")]
+
+
+def proxied(headers):
+    """經過反向代理或通道（雲端平台、Cloudflare Tunnel）的請求：雖然來源是 127.0.0.1，也不算主機本人"""
+    return any(h in headers for h in ("x-forwarded-for", "cf-connecting-ip", "x-real-ip", "forwarded"))
 
 
 def frame(op, payload):
@@ -224,7 +230,7 @@ class WebServer:
                 return self.respond(c, "200 OK", "ok")
             if path == "/api/log":
                 # 只給主機本人看（從本機 127.0.0.1 連進來、且不是經過反向代理）
-                if addr[0] not in ("127.0.0.1", "::1") or "x-forwarded-for" in headers:
+                if addr[0] not in ("127.0.0.1", "::1") or proxied(headers):
                     return self.respond(c, "403 Forbidden", "只有主機本機可以看 Server 日誌")
                 q = dict(kv.split("=", 1) for kv in rawq.split("&") if "=" in kv)
                 try:
@@ -235,7 +241,7 @@ class WebServer:
                 return self.respond(c, "200 OK", json.dumps({"lines": rows, "seq": self.logbuf.seq}, ensure_ascii=False), TYPES[".json"])
             if path == "/api/info":
                 from server import local_ips              # 分享按鈕用：主機在區網裡的 IP（從本機開網頁時，網址裡只有 127.0.0.1）
-                local = addr[0] in ("127.0.0.1", "::1") and "x-forwarded-for" not in headers
+                local = addr[0] in ("127.0.0.1", "::1") and not proxied(headers)
                 body = json.dumps({"ips": local_ips(), "web_port": self.port, "name": self.server.name,
                                    "tcp_port": self.server.port, "is_host": local}, ensure_ascii=False)
                 return self.respond(c, "200 OK", body, TYPES[".json"])
@@ -270,8 +276,10 @@ class WebServer:
         c.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                    f"Sec-WebSocket-Accept: {accept}\r\n\r\n").encode())
         c.settimeout(None)
-        fwd = headers.get("x-forwarded-for", "").split(",")[0].strip()      # 雲端平台的反向代理會帶真實來源 IP
+        fwd = (headers.get("x-forwarded-for", "").split(",")[0].strip()      # 雲端平台／通道的反向代理會帶真實來源 IP
+               or headers.get("cf-connecting-ip", "").strip())
         conn = WebConn(c, (fwd or addr[0], addr[1]))
+        conn.local = addr[0] in ("127.0.0.1", "::1") and not proxied(headers)     # 經過反向代理的連線一律不算本機
         conn.buf = rest
         log.info("[CONN] %s:%d 已連線（WebSocket 握手完成）", conn.addr[0], conn.addr[1])
         self.server.serve_conn(conn, conn.read_messages)
