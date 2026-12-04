@@ -1,0 +1,19 @@
+# Render 一鍵部署設定（Blueprint）
+# 在 Render 選 New → Blueprint，選這個 GitHub repo，就會照這份設定建立服務
+services:
+  - type: web
+    name: battleship-socket
+    runtime: docker
+    plan: free              # 免費方案：15 分鐘沒人連會休眠，下次開啟要等約 1 分鐘喚醒
+    region: singapore       # 離台灣最近的機房
+    healthCheckPath: /health
+    autoDeploy: true        # 推新的 commit 到 GitHub 就自動重新部署
+    envVars:
+      - key: BATTLESHIP_DB
+        value: /data/battleship.db
+    # 免費方案沒有永久磁碟：重新部署或重啟後排行榜會清空。
+    # 想保留戰績可改成付費方案並加上：
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1

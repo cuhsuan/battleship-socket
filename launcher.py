@@ -107,7 +107,7 @@ class Launcher:
         self.host_info = tk.Label(c2, text="", font=self.f["s"], fg=TEAL, bg=PANEL, justify="left", anchor="w", wraplength=260)
         self.host_info.pack(fill="x", pady=(8, 0))
         # ③ 手動輸入
-        c3 = self.card(right, "③ 手動輸入 IP", "自動搜尋找不到時使用（網頁 Port 預設 8080）")
+        c3 = self.card(right, "③ 手動輸入 IP／雲端網址", "輸入 IP（網頁 Port 預設 8080），或貼上雲端網址 https://…")
         c3.pack(fill="x", pady=(10, 0))
         row = tk.Frame(c3, bg=PANEL)
         row.pack(fill="x")
@@ -200,6 +200,10 @@ class Launcher:
 
     def manual(self):
         ip = self.e_ip.get().strip()
+        if ip.startswith(("http://", "https://")):           # 雲端網址（例如 https://xxx.onrender.com）直接打開
+            how = open_app_window(ip)
+            self.status.config(text=f"已打開 {ip}" + ("（應用程式視窗）" if how == "app" else "（瀏覽器分頁）"), fg=TEAL)
+            return
         try:
             port = int(self.e_port.get())
         except ValueError:

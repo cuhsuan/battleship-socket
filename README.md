@@ -62,13 +62,27 @@ python tests/i18n_test.py       英文＋淺色完整打一局，檢查畫面沒
 python tests/desktop_features_test.py  封包監看、Server 日誌、砲彈落地才揭曉結果
 ```
 
-### 雲端部署（Docker）
+### 雲端部署（Render，免費）
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/cuhsuan/battleship-socket)
+
+1. 按上面的按鈕（或到 render.com → New → Blueprint，選這個 repo）。用 GitHub 帳號登入 Render。
+2. Render 會讀 `render.yaml`：用 `Dockerfile` 建置、免費方案、新加坡機房、健康檢查 `/health`。按 **Apply／Deploy**，等幾分鐘。
+3. 完成後會拿到固定網址，例如 `https://battleship-socket.onrender.com`。任何網路都能用瀏覽器開；桌面啟動器的「③ 手動輸入」也可以直接貼這個網址。
+4. 之後推新的 commit 到 GitHub，Render 會自動重新部署。
+
+免費方案的限制（請如實寫進報告）：
+- **15 分鐘沒人連線會休眠**，下一次開啟要等大約 1 分鐘喚醒。Demo 前先自己開一次。
+- **沒有永久磁碟**：重新部署或重啟後，帳號與排行榜會清空。想保留要改付費方案並在 `render.yaml` 加上磁碟（檔案裡有註解）。
+- 雲端只開放一個 HTTPS Port，所以只有網頁介面能用；網頁會自動改用加密的 `wss://`。UDP 自動搜尋與舊版 TCP 9100 只能在區網用。
+- 雲端上沒有「主機本機」，所以看不到 Server 日誌、也不能從網頁清除排行榜（重新部署就會清空）。Server 日誌可以在 Render 後台的 Logs 看。
+
+其他支援 Docker 的平台也可以：
 ```
 docker build -t battleship .
-docker run -p 8080:8080 -p 9100:9100 -v battleship-data:/data battleship
+docker run -p 8080:8080 -v battleship-data:/data battleship
 ```
-可以部署到支援 Docker 的平台（例如 Render、Fly.io、Railway）。平台會用環境變數 `PORT` 指定網頁 Port，Server 會自動讀取。資料庫放在 `/data`，請在平台掛一個永久磁碟，否則重新部署後戰績會清空。雲端平台通常只開放一個 HTTP(S) Port，所以**跨網路請用網頁版**；桌面版的 TCP 9100 與 UDP 自動搜尋適合在區網使用。
+平台用環境變數 `PORT` 指定網頁 Port，Server 會自動讀取；資料庫在 `/data/battleship.db`。
 
 ---
 
