@@ -213,12 +213,12 @@ header .logo{white-space:nowrap}
 #cannon .barrel{position:absolute;bottom:12px;width:11px;height:30px;border-radius:5px;background:#3b4653;border:2px solid #0008;transform-origin:50% 100%;transition:transform .15s}
 #cannon .lbl{position:absolute;bottom:2px;left:calc(50% + 32px);font-size:12px;color:var(--dim);white-space:nowrap}
 /* 底部抽屜：封包監看＋Server 日誌 */
-#drawer{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:160px;background:var(--panel);border-top:1px solid var(--line);z-index:15;display:grid;grid-template-columns:1fr;gap:0}
+#drawer{position:fixed;left:0;right:0;bottom:0;height:34vh;min-height:160px;background:var(--panel);border-top:1px solid var(--line);z-index:15;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);gap:0;overflow:hidden}
 #drawer.two{grid-template-columns:1.4fr 1fr}
-#drawer .pane{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+#drawer .pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border-right:1px solid var(--line)}
 #drawer .ph{padding:6px 12px;font-size:12px;color:var(--dim);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
 #drawer .ph b{color:var(--text)}
-#drawer .pb{flex:1;overflow:auto;padding:6px 12px;font:12px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+#drawer .pb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 12px;font:12px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
 #drawer .out{color:var(--amber)}#drawer .in{color:var(--teal)}#drawer .er{color:var(--red)}
 #drawer .tm{color:var(--dim);margin-right:6px}
 #hostLog .pb{color:var(--text)}
