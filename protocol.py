@@ -268,3 +268,70 @@ def discover(timeout=1.2):
     for u in socks:
         u.close()
     return sorted(found.values(), key=lambda d: d["ip"])
+
+
+# ---------------------------------------------------------------- 雲端協尋
+CLOUD_URL = "https://battleship-socket.onrender.com"
+
+
+def _cloud_request(method, path, body=None, timeout=8, base=None):
+    """強制走 IPv4：手機熱點常給每台裝置不同的 IPv6 位址，走 IPv4 時同一個熱點的人對外 IP 才會一樣"""
+    import http.client
+    import os
+    import socket
+    import ssl
+    from urllib.parse import urlsplit
+    u = urlsplit(base or os.environ.get("BATTLESHIP_CLOUD", CLOUD_URL))
+    host, port = u.hostname, u.port or (443 if u.scheme == "https" else 80)
+
+    def connect4():
+        ip = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        return socket.create_connection((ip, port), timeout)
+    if u.scheme == "https":
+        conn = http.client.HTTPSConnection(host, port, timeout=timeout, context=ssl.create_default_context())
+        def connect():
+            conn.sock = conn._context.wrap_socket(connect4(), server_hostname=host)
+    else:
+        conn = http.client.HTTPConnection(host, port, timeout=timeout)
+        def connect():
+            conn.sock = connect4()
+    conn.connect = connect
+    try:
+        data = json.dumps(body).encode() if body is not None else None
+        conn.request(method, path, body=data, headers={"Content-Type": "application/json"} if data else {})
+        r = conn.getresponse()
+        return json.loads(r.read().decode() or "{}") if r.status == 200 else None
+    finally:
+        conn.close()
+
+
+def cloud_announce(host_id, ips, web_port, name="", players=0, rooms=0, base=None):
+    """主機：把自己的區網 IP 登記到雲端（每 20 秒一次）"""
+    return _cloud_request("POST", "/api/lan", {"id": host_id, "ips": ips, "web_port": web_port, "name": name,
+                                              "players": players, "rooms": rooms}, base=base)
+
+
+def _reachable(ip, port, timeout=0.6):
+    import socket
+    try:
+        socket.create_connection((ip, port), timeout).close()
+        return True
+    except OSError:
+        return False
+
+
+def cloud_lookup(base=None):
+    """搜尋：問雲端「跟我同一個對外 IP 的主機」，再逐一試連，只回傳真的連得上的（格式和 discover() 一樣）"""
+    try:
+        d = _cloud_request("GET", "/api/lan", base=base) or {}
+    except (OSError, ValueError):
+        return []
+    found = []
+    for h in d.get("hosts", [])[:8]:
+        port = h.get("web_port") or 8080
+        for ip in h.get("ips", [])[:6]:
+            if _reachable(ip, port):
+                found.append({"magic": HERE_MAGIC, "name": h.get("name", "?"), "web_port": port, "ip": ip,
+                              "players": h.get("players", 0), "rooms": h.get("rooms", 0), "via": "cloud"})
+                break
+    return found

@@ -19,7 +19,7 @@ import time
 import tkinter as tk
 import webbrowser
 
-from protocol import DEFAULT_PORT, discover
+from protocol import DEFAULT_PORT, cloud_announce, cloud_lookup, discover
 
 WEB_PORT = 8080
 BG, PANEL, PANEL2, LINE, TEXT, DIM = "#04101a", "#0b1c2b", "#10283c", "#1b3b55", "#d7e6f2", "#7e98ad"
@@ -67,6 +67,7 @@ class Launcher:
     def __init__(self, root):
         self.root = root
         self.hosting = None
+        self.my_ips = set()
         self.inbox = queue.Queue()
         self.servers = []
         root.title("海戰棋 BATTLESHIP")
@@ -130,7 +131,9 @@ class Launcher:
         rb.pack(side="right")
         rb.bind("<Button-1>", lambda e: self.reset_leaderboard())
 
+        self.cloud_found = []
         threading.Thread(target=self.search_loop, daemon=True).start()
+        threading.Thread(target=self.cloud_loop, daemon=True).start()
         root.after(200, self.pump)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -153,8 +156,33 @@ class Launcher:
                 found = discover(1.0)
             except OSError:
                 found = []
+            have = {(f["ip"], f.get("web_port")) for f in found}
+            found += [c for c in self.cloud_found if (c["ip"], c.get("web_port")) not in have]   # 廣播找不到的，用雲端協尋補上
             self.inbox.put(("servers", found))
             time.sleep(1.5)
+
+    def cloud_loop(self):
+        """雲端協尋：手機熱點、學校 Wi-Fi 擋廣播時，問雲端「同一個網路裡有誰開了主機」"""
+        while True:
+            try:
+                self.cloud_found = [c for c in cloud_lookup() if not (self.hosting and c["ip"] in self.my_ips)]
+            except Exception:
+                self.cloud_found = []
+            time.sleep(4)
+
+    def announce_loop(self, s, ips):
+        """當主機時：每 20 秒把自己的區網 IP 登記到雲端（只有同一個熱點／網路的人查得到）"""
+        import uuid
+        hid = uuid.uuid4().hex[:12]
+        while self.hosting is s:
+            try:
+                with s.lock:
+                    players = sum(1 for q in s.players.values() if q.online)
+                    rooms = len(s.rooms)
+                cloud_announce(hid, ips, WEB_PORT, s.name, players, rooms)
+            except Exception:
+                pass
+            time.sleep(20)
 
     def pump(self):
         try:
@@ -176,8 +204,8 @@ class Launcher:
         if not found:
             from protocol import primary_ipv4
             me = primary_ipv4() or "?"
-            tk.Label(self.list, text="還沒找到 Server…\n請確認大家連同一個 Wi-Fi／熱點，或自己當主機。\n\n"
-                                     "學校、公司的 Wi-Fi 常會擋掉 UDP 廣播，同一個網路也搜尋不到；\n"
+            tk.Label(self.list, text="還沒找到 Server…（區網廣播＋雲端協尋同時在找）\n請確認大家連同一個 Wi-Fi／熱點，或自己當主機。\n\n"
+                                     "主機剛開的話，雲端協尋最多要等 20 秒；雲端在睡覺時第一次會更久。\n"
                                      "這時請主機看他畫面「② 我當主機」下面的 IP，輸入到右邊「③」就能連。\n"
                                      f"（你這台的 IP：{me}）",
                      font=self.f["s"], fg=DIM, bg=PANEL, anchor="w", justify="left", wraplength=560).pack(fill="x")
@@ -189,7 +217,8 @@ class Launcher:
             t1 = tk.Label(item, text=f"● {s.get('name', '?')}", font=self.f["bb"], fg=TEAL, bg=PANEL2, anchor="w")
             t1.pack(fill="x")
             no_web = s.get("web_port") is None and "web_port" in s
-            t2 = tk.Label(item, text=f"{s['ip']}:{web}　·　線上 {s.get('players', 0)} 人　·　{s.get('rooms', 0)} 個房間"
+            via = "　·　雲端協尋" if s.get("via") == "cloud" else ""
+            t2 = tk.Label(item, text=f"{s['ip']}:{web}　·　線上 {s.get('players', 0)} 人　·　{s.get('rooms', 0)} 個房間{via}"
                                      + ("　（舊版 Server，沒有開網頁版）" if no_web else ""),
                           font=self.f["m"], fg=DIM, bg=PANEL2, anchor="w")
             t2.pack(fill="x")
@@ -234,6 +263,8 @@ class Launcher:
                 return
             self.hosting = s
             ips = srvmod.local_ips()
+            self.my_ips = set(ips)
+            threading.Thread(target=self.announce_loop, args=(s, ips), daemon=True).start()
             self.btn_host.config(text="★ 主機運作中：再開一個遊戲視窗")
             self.host_info.config(text=f"其他人：自動搜尋，搜尋不到就在「③」輸入 {ips[0]}\n或瀏覽器開 http://{ips[0]}:{WEB_PORT}/\n"
                                        f"（遊戲裡右上角「分享」有 QR Code）\n關掉這個視窗，Server 就會停止。", fg=TEAL)

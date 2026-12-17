@@ -166,6 +166,7 @@ class WebServer:
         self.host, self.port = host, port
         self.root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
         self.sock = None
+        self.lan, self.lan_lock = {}, threading.Lock()   # 雲端協尋：{(對外IP, 主機id): 主機資訊}
 
     def start(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -224,6 +225,8 @@ class WebServer:
             path, _, rawq = full.partition("?")
             if path == "/ws" and headers.get("upgrade", "").lower() == "websocket":
                 return self.websocket(c, addr, headers, rest)
+            if path == "/api/lan":
+                return self.lan_registry(c, addr, method, headers, rest)
             if method != "GET":
                 return self.respond(c, "405 Method Not Allowed", "只支援 GET")
             if path == "/health":
@@ -257,6 +260,51 @@ class WebServer:
                 c.close()
             except OSError:
                 pass
+
+    # ------------------------------------------------------------ 雲端協尋（不靠 UDP 廣播找區網主機）
+    def lan_registry(self, c, addr, method, headers, rest):
+        """手機熱點、學校 Wi-Fi 常常擋廣播。主機定時 POST 自己的區網 IP 來；
+        同一個熱點／路由器後面的人，連到雲端的「對外 IP」一樣，GET 就拿得到同一個對外 IP 的主機清單。
+        只存在記憶體、60 秒沒更新就消失；只回給同一個對外 IP 的人。"""
+        pub = (headers.get("x-forwarded-for", "").split(",")[0].strip() or addr[0])
+        now = time.time()
+        reg = self.lan
+        with self.lan_lock:
+            for k in [k for k, v in reg.items() if now - v["t"] > 60]:
+                del reg[k]
+            if method == "POST":
+                try:
+                    n = min(int(headers.get("content-length", "0")), 4096)
+                except ValueError:
+                    n = 0
+                body = rest
+                c.settimeout(5)
+                while len(body) < n:
+                    chunk = c.recv(n - len(body))
+                    if not chunk:
+                        break
+                    body += chunk
+                try:
+                    d = json.loads(body[:n].decode())
+                    ips = [str(i)[:15] for i in d.get("ips", [])][:6]
+                    entry = {"ips": ips, "web_port": int(d.get("web_port", 8080)), "name": str(d.get("name", ""))[:24],
+                             "players": int(d.get("players", 0)), "rooms": int(d.get("rooms", 0)), "t": now}
+                    hid = str(d.get("id", ""))[:32]
+                except (ValueError, TypeError, AttributeError):
+                    return self.respond(c, "400 Bad Request", "格式錯誤")
+                if not hid or not ips:
+                    return self.respond(c, "400 Bad Request", "缺少 id 或 ips")
+                mine = [k for k in reg if k[0] == pub]
+                if (pub, hid) not in reg and len(mine) >= 8:
+                    return self.respond(c, "429 Too Many Requests", "這個網路登記的主機太多了")
+                reg[(pub, hid)] = entry
+                return self.respond(c, "200 OK", json.dumps({"ok": True}), TYPES[".json"])
+            if method == "GET":
+                hosts = [dict(v, age=int(now - v["t"])) for k, v in reg.items() if k[0] == pub]
+                for h in hosts:
+                    h.pop("t", None)
+                return self.respond(c, "200 OK", json.dumps({"hosts": hosts}, ensure_ascii=False), TYPES[".json"])
+        return self.respond(c, "405 Method Not Allowed", "只支援 GET／POST")
 
     def static(self, c, path):
         rel = "index.html" if path in ("", "/") else path.lstrip("/")
