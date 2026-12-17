@@ -93,14 +93,14 @@ def validate_fleet(ships):
     if not isinstance(ships, list):
         return False, "ships 必須是陣列", None
     ids = [s.get("id") for s in ships if isinstance(s, dict)]
-    if sorted(ids) != sorted(FLEET):
+    if len(ids) != len(ships) or not all(isinstance(i, str) for i in ids) or sorted(ids) != sorted(FLEET):
         return False, f"艦隊必須剛好包含：{', '.join(n for n, _ in FLEET.values())} 各一艘", None
     used = {}
     result = {}
     for s in ships:
         try:
             x, y, d = int(s["x"]), int(s["y"]), str(s.get("dir", "H")).upper()
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             return False, "每艘船需要 x、y、dir", None
         if d not in ("H", "V"):
             return False, "dir 只能是 H（橫）或 V（直）", None

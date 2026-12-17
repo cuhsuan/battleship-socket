@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import logging
+import re
 import random
 import secrets
 import socket
@@ -27,6 +28,18 @@ from protocol import (ITEM_MAX, UNLIMITED, BOT_PREFIX, COLORS, DEAD_AFTER, DEFAU
                       validate_fleet)
 
 log = logging.getLogger("battleship")
+
+
+_SECRET_RE = re.compile(r'("token"\s*:\s*")[^"]*(")')
+
+
+def mask_secrets(text):
+    """寫進日誌前遮掉 token（日誌可能投影在全班面前）"""
+    return _SECRET_RE.sub(r"\1***\2", text)
+
+
+def _reject_constant(name):
+    raise ValueError(f"不接受 {name}")
 
 
 class Player:
@@ -483,24 +496,28 @@ class Server:
 
     def handle(self, conn, line):
         try:
-            req = json.loads(line)
+            req = json.loads(line, parse_constant=_reject_constant)   # 不接受 NaN / Infinity
             if not isinstance(req, dict) or "cmd" not in req:
                 raise ValueError
         except ValueError:
-            log.warning("[BAD ] %s 無法解析：%r", conn.tag, line[:80])
+            log.warning("[BAD ] %s 無法解析：%r", conn.tag, mask_secrets(line[:80]))
             return self.err("E_BAD_REQUEST")
         cmd = str(req["cmd"]).upper()
         if cmd == "PING":
             return {"ok": True, "cmd": "PING"}
-        log.info("[RECV] %s %s", conn.tag, line[:160])
-        with self.lock:
-            if cmd == "LOGIN":
-                resp = self.cmd_login(conn, req)
-            elif conn.player is None:
-                resp = self.err("E_AUTH")
-            else:
-                fn = getattr(self, "cmd_" + cmd.lower(), None) if cmd.replace("_", "").isalpha() else None
-                resp = fn(conn.player, req) if fn else self.err("E_UNKNOWN_CMD")
+        log.info("[RECV] %s %s", conn.tag, mask_secrets(line[:160]))
+        try:
+            with self.lock:
+                if cmd == "LOGIN":
+                    resp = self.cmd_login(conn, req)
+                elif conn.player is None:
+                    resp = self.err("E_AUTH")
+                else:
+                    fn = getattr(self, "cmd_" + cmd.lower(), None) if cmd.replace("_", "").isalpha() else None
+                    resp = fn(conn.player, req) if fn else self.err("E_UNKNOWN_CMD")
+        except Exception as e:                                   # 欄位型別錯誤等：回錯誤碼，不要斷掉這條連線
+            log.warning("[BAD ] %s %s 參數錯誤：%s: %s", conn.tag, cmd, type(e).__name__, e)
+            resp = self.err("E_BAD_REQUEST", "參數格式錯誤")
         if resp is not None:
             resp["cmd"] = cmd
         return resp
@@ -730,7 +747,7 @@ class Server:
             return self.err("E_TARGET")
         try:
             x, y = int(req["x"]), int(req["y"])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             return self.err("E_RANGE", "需要整數座標 x、y")
         if not (0 <= x < SIZE and 0 <= y < SIZE):
             return self.err("E_RANGE", f"座標 ({x},{y}) 超出 0~{SIZE - 1}")
