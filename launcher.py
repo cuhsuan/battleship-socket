@@ -174,8 +174,13 @@ class Launcher:
         for w in self.list.winfo_children():
             w.destroy()
         if not found:
-            tk.Label(self.list, text="還沒找到 Server…\n請確認大家連同一個 Wi-Fi／熱點，或自己當主機。",
-                     font=self.f["s"], fg=DIM, bg=PANEL, anchor="w", justify="left").pack(fill="x")
+            from protocol import primary_ipv4
+            me = primary_ipv4() or "?"
+            tk.Label(self.list, text="還沒找到 Server…\n請確認大家連同一個 Wi-Fi／熱點，或自己當主機。\n\n"
+                                     "學校、公司的 Wi-Fi 常會擋掉 UDP 廣播，同一個網路也搜尋不到；\n"
+                                     "這時請主機看他畫面「② 我當主機」下面的 IP，輸入到右邊「③」就能連。\n"
+                                     f"（你這台的 IP：{me}）",
+                     font=self.f["s"], fg=DIM, bg=PANEL, anchor="w", justify="left", wraplength=560).pack(fill="x")
             return
         for s in found:
             web = s.get("web_port") or WEB_PORT
@@ -230,7 +235,7 @@ class Launcher:
             self.hosting = s
             ips = srvmod.local_ips()
             self.btn_host.config(text="★ 主機運作中：再開一個遊戲視窗")
-            self.host_info.config(text=f"其他人：自動搜尋，或瀏覽器開\nhttp://{ips[0]}:{WEB_PORT}/\n"
+            self.host_info.config(text=f"其他人：自動搜尋，搜尋不到就在「③」輸入 {ips[0]}\n或瀏覽器開 http://{ips[0]}:{WEB_PORT}/\n"
                                        f"（遊戲裡右上角「分享」有 QR Code）\n關掉這個視窗，Server 就會停止。", fg=TEAL)
         self.go("localhost", WEB_PORT)
 

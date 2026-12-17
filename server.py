@@ -1090,21 +1090,9 @@ class Server:
 
 
 def local_ips():
-    ips = set()
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))         # 不會真的送封包，只用來查對外網卡 IP
-        ips.add(s.getsockname()[0])
-        s.close()
-    except OSError:
-        pass
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ips.add(info[4][0])
-    except OSError:
-        pass
-    ips.discard("127.0.0.1")
-    return sorted(ips) or ["127.0.0.1"]
+    """這台電腦的區網 IP，對外網卡（真正連 Wi-Fi 的那張）排第一個，虛擬網卡排後面"""
+    from protocol import _local_ipv4
+    return _local_ipv4() or ["127.0.0.1"]
 
 
 def setup_logging(path=None, handler=None):

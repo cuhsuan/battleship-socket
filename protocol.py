@@ -169,62 +169,102 @@ ERRORS = {
 }
 
 
-def _local_ipv4():
+def primary_ipv4():
+    """對外網卡的 IP（預設路由走的那張；不會真的送封包）。查不到回傳 None"""
     import socket
-    ips = set()
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
-        ips.add(s.getsockname()[0])
+        ip = s.getsockname()[0]
         s.close()
+        return ip
     except OSError:
-        pass
+        return None
+
+
+def _local_ipv4():
+    """這台電腦所有的 IPv4（對外網卡排第一個）"""
+    import socket
+    ips = []
+    first = primary_ipv4()
+    if first:
+        ips.append(first)
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ips.add(info[4][0])
+            if info[4][0] not in ips:
+                ips.append(info[4][0])
     except OSError:
         pass
-    return [ip for ip in ips if not ip.startswith("127.")]
+    return [ip for ip in ips if not ip.startswith(("127.", "169.254."))]
+
+
+def _broadcast_targets(ip):
+    """一張網卡可能的廣播位址。不知道子網路遮罩，所以 /24、/23、/22、/20、/16 都送一次（多送無害）"""
+    a = [int(x) for x in ip.split(".")]
+    n = (a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3]
+    out = []
+    for bits in (24, 23, 22, 20, 16):
+        host = (1 << (32 - bits)) - 1
+        b = n | host
+        t = ".".join(str((b >> k) & 255) for k in (24, 16, 8, 0))
+        if t not in out:
+            out.append(t)
+    if ip.startswith("172.20.10."):
+        out.append("172.20.10.15")                            # iPhone 熱點是 /28
+    return out
 
 
 def discover(timeout=1.2):
     """用 UDP 廣播在區網裡找 Server（不用手動輸入 IP）
 
-    送出：DISCOVER_MAGIC 到 255.255.255.255:9101（以及各網段的廣播位址）
+    送出：DISCOVER_MAGIC 到 255.255.255.255:9101，以及各網卡所在網段的廣播位址
     收到：{"magic": HERE_MAGIC, "name": ..., "port": 9100, ...}，對方 IP 就是封包來源位址
     UDP 不需要先建立連線，很適合「對整個區網喊一聲」這種用途；真正的遊戲資料仍走 TCP。
+
+    Windows 有多張網卡（例如 WSL／Hyper-V 的虛擬網卡）時，255.255.255.255 只會從其中一張送出，
+    所以每張網卡各開一個綁在它 IP 上的 socket，從每一張都喊一次。
     """
+    import select
     import socket
     import time
-    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    u.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    u.settimeout(0.2)
-    targets = {"255.255.255.255", "127.0.0.1"}
-    for ip in _local_ipv4():
-        a = ip.split(".")
-        targets.add(".".join(a[:3] + ["255"]))                 # /24 網段廣播
-        if ip.startswith("172.20.10."):
-            targets.add("172.20.10.15")                       # iPhone 熱點是 /28
-    found = {}
     msg = DISCOVER_MAGIC.encode()
-    for t in targets:
+    socks = []
+    plan = [(None, ["255.255.255.255", "127.0.0.1"])] + [(ip, ["255.255.255.255"] + _broadcast_targets(ip))
+                                                           for ip in _local_ipv4()]
+    for bind_ip, targets in plan:
         try:
-            u.sendto(msg, (t, DISCOVERY_PORT))
+            u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            u.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            if bind_ip:
+                u.bind((bind_ip, 0))
         except OSError:
-            pass
+            continue
+        socks.append(u)
+        for t in targets:
+            try:
+                u.sendto(msg, (t, DISCOVERY_PORT))
+            except OSError:
+                pass
+    found = {}
     end = time.time() + timeout
-    while time.time() < end:
+    while socks and time.time() < end:
         try:
-            data, addr = u.recvfrom(2048)
-            info = json.loads(data.decode())
+            ready, _, _ = select.select(socks, [], [], max(0.0, min(0.2, end - time.time())))
         except (OSError, ValueError):
-            continue
-        if info.get("magic") != HERE_MAGIC:
-            continue
-        info["ip"] = addr[0]
-        key = (info.get("name"), info.get("port"))
-        old = found.get(key)
-        if old is None or old["ip"].startswith("127."):         # 同一台優先顯示區網 IP
-            found[key] = info
-    u.close()
+            break
+        for u in ready:
+            try:
+                data, addr = u.recvfrom(2048)
+                info = json.loads(data.decode())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(info, dict) or info.get("magic") != HERE_MAGIC:
+                continue
+            info["ip"] = addr[0]
+            key = (info.get("name"), info.get("port"))
+            old = found.get(key)
+            if old is None or old["ip"].startswith("127."):     # 同一台優先顯示區網 IP
+                found[key] = info
+    for u in socks:
+        u.close()
     return sorted(found.values(), key=lambda d: d["ip"])
