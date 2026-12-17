@@ -379,6 +379,7 @@ body.drawer-open main{padding-bottom:36vh}
     <div class="muted" id="shareSub" style="margin-bottom:6px"></div>
     <canvas id="qrCanvas"></canvas>
     <input type="text" id="shareUrl" readonly>
+    <div id="ipPick" class="hidden" style="margin:-4px 0 10px;font-size:12px"></div>
     <div class="row" style="justify-content:center">
       <button class="primary" id="btnCopy" data-en="Copy link">複製網址</button>
       <button id="btnShareClose" data-en="Close">關閉</button>
@@ -1279,14 +1280,31 @@ let siteInfo = null;
 const joinRoom = new URLSearchParams(location.search).get("room");     // 從邀請連結進來：登入後自動加入這個房間
 let joinPending = joinRoom && /^\d{4}$/.test(joinRoom) ? joinRoom : null;
 fetch("/api/info").then(r => r.json()).then(d => { siteInfo = d; if (loggedIn && !S) renderLobby(); }).catch(() => {});
-function baseUrl() {
+let shareIp = null, shareRoom = null;
+function hostIsLocal() {
   const h = location.hostname;
-  const local = h === "localhost" || h === "::1" || h === "[::1]" || /^127\./.test(h);
-  if (local && siteInfo && siteInfo.ips && siteInfo.ips.length)          // 主機自己用 localhost 開，分享時換成區網 IP
-    return `${location.protocol}//${siteInfo.ips[0]}${location.port ? ":" + location.port : ""}/`;
+  return h === "localhost" || h === "::1" || h === "[::1]" || /^127\./.test(h);
+}
+function baseUrl() {
+  if (hostIsLocal() && siteInfo && siteInfo.ips && siteInfo.ips.length) {   // 主機自己用 localhost 開，分享時換成區網 IP
+    const ip = siteInfo.ips.includes(shareIp) ? shareIp : siteInfo.ips[0];
+    return `${location.protocol}//${ip}${location.port ? ":" + location.port : ""}/`;
+  }
   return location.origin + "/";
 }
+function renderIpPick() {
+  // 主機有好幾張網卡（Wi-Fi、虛擬網卡…）時列出來；掃了進不去就換一個 IP 再掃
+  const box = $("ipPick"), ips = (hostIsLocal() && siteInfo && siteInfo.ips) || [];
+  box.classList.toggle("hidden", ips.length < 2);
+  if (ips.length < 2) return;
+  const cur = ips.includes(shareIp) ? shareIp : ips[0];
+  box.innerHTML = `<div class="muted" style="margin-bottom:4px">${L("掃了進不去？換一個 IP 試試：", "Can't open it? Try another IP:")}</div>` +
+    ips.map(ip => `<button class="ipchip${ip === cur ? " primary" : ""}" data-ip="${esc(ip)}" style="margin:2px;padding:3px 8px;font-size:12px">${esc(ip)}</button>`).join("");
+  box.querySelectorAll("button").forEach(b => b.onclick = () => { shareIp = b.dataset.ip; openShare(shareRoom); });
+}
 function openShare(room) {
+  shareRoom = room;
+  renderIpPick();
   const url = baseUrl() + (room ? `?room=${room}` : "");
   $("shareTitle").textContent = room ? L(`邀請加入房間 ${room}`, `Invite to room ${room}`) : L("分享遊戲網址", "Share the game");
   $("shareSub").textContent = room ? L("對方掃描後輸入暱稱，就會自動進入這個房間", "After scanning and entering a nickname, they join this room automatically") : L("對方掃描後就能開啟網頁版", "Scan to open the web version");
