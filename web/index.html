@@ -478,7 +478,7 @@ function connect() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${proto}//${location.host}/ws`);
   setConn(L("連線中…", "Connecting…"), "");
-  ws.onopen = () => { lastRecv = Date.now(); setConn(L("已連線", "Connected"), "ok"); if (wantLogin) doLogin(); };
+  ws.onopen = () => { lastRecv = Date.now(); pingWall = 0; setConn(L("已連線", "Connected"), "ok"); if (wantLogin) doLogin(); };
   ws.onmessage = ev => { lastRecv = Date.now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.cmd !== "PING") pkt("in", m, ev.data); onMsg(m); };
   ws.onclose = () => {
     setConn(L("連線中斷", "Disconnected"), "bad");
@@ -533,12 +533,23 @@ function cmd(c, extra) {
     setTimeout(() => { const q = pending[c]; const i = q ? q.indexOf(res) : -1; if (i >= 0) { q.splice(i, 1); res({ok: false, msg: L("Server 沒有回應", "No response from server")}); } }, 6000);
   });
 }
-setInterval(() => {                       // 心跳：每 5 秒 PING，同時量 RTT；15 秒沒收到任何資料就視為斷線
+// 心跳：每 5 秒 PING，同時量 RTT。斷線的判斷看「送出的 PING 超過 12 秒都沒有任何回應」，
+// 不看「多久沒收到資料」：分頁在背景時瀏覽器會把計時器降速（甚至一分鐘才跑一次），
+// 舊做法會在計時器延遲醒來時誤判自己斷線。
+let pingWall = 0;
+function heartbeat() {
   if (!ws || ws.readyState !== 1) return;
-  if (Date.now() - lastRecv > 15000) { try { ws.close(); } catch (e) {} return; }
-  pingAt = performance.now();
+  const now = Date.now();
+  if (pingWall && lastRecv < pingWall && now - pingWall > 12000) { try { ws.close(); } catch (e) {} return; }
+  if (pingWall && lastRecv < pingWall) return;          // 上一個 PING 還在等回應
+  pingWall = now; pingAt = performance.now();
   cmd("PING").then(r => { if (r.ok) { rtt = Math.round(performance.now() - pingAt); if ($("conn").classList.contains("ok")) setConn(L("已連線", "Connected"), "ok"); } });
-}, 5000);
+}
+setInterval(heartbeat, 5000);
+document.addEventListener("visibilitychange", () => {   // 切回這個分頁：馬上確認連線，斷了就立刻重連
+  if (document.hidden) return;
+  if (!ws) connect(); else { pingWall = 0; heartbeat(); }
+});
 
 function onMsg(m) {
   if (m.cmd && "ok" in m) {

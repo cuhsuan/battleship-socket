@@ -466,6 +466,10 @@ class Server:
             with self.lock:
                 now = time.time()
                 for c in list(self.conns):
+                    probe = getattr(c, "probe", None)            # 網頁連線：安靜超過 8 秒就送 ping frame 探測
+                    if probe and c.alive and now - c.last_seen > 8 and now - getattr(c, "probed", 0) > 5:
+                        c.probed = now
+                        probe()
                     if c.alive and now - c.last_seen > DEAD_AFTER:
                         log.info("[BEAT] %s 超過 %d 秒沒有任何資料（心跳逾時），視為斷線", c.tag, DEAD_AFTER)
                         c.kill()

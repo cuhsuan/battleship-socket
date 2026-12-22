@@ -53,6 +53,17 @@ class WebConn:
         except OSError:
             pass
 
+    def probe(self):
+        """送 WebSocket ping frame。瀏覽器會在網路層自動回 pong，不經過網頁的 JavaScript，
+        所以就算分頁在背景、計時器被瀏覽器降速，連線也能證明自己還活著。"""
+        if not self.alive:
+            return
+        try:
+            with self.lock:
+                self.sock.sendall(frame(0x9, b"hb"))
+        except OSError:
+            self.alive = False
+
     def send(self, msg):
         if not self.alive:
             return
@@ -109,9 +120,9 @@ class WebConn:
                         self.sock.sendall(frame(0xA, data))
                 except OSError:
                     return None
-                continue
-            if op == 0xA:                            # pong：忽略
-                continue
+                return []                            # 算一次活動（serve_conn 會更新 last_seen）
+            if op == 0xA:                            # pong：瀏覽器自動回的，證明連線還活著
+                return []
             if op in (0x1, 0x2):
                 first_op, parts = op, data
             elif op == 0x0:                          # continuation
