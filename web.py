@@ -54,7 +54,7 @@ class WebConn:
             pass
 
     def probe(self):
-        """送 WebSocket ping frame。瀏覽器會在網路層自動回 pong，不經過網頁的 JavaScript，
+        """送 WebSocket ping frame。瀏覽器內建的 WebSocket 會自動回 pong（ping／pong 是 RFC 6455 的控制訊框，屬於應用層），不經過網頁的 JavaScript，
         所以就算分頁在背景、計時器被瀏覽器降速，連線也能證明自己還活著。"""
         if not self.alive:
             return

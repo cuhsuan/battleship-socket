@@ -1,4 +1,4 @@
-"""分頁在背景、計時器被瀏覽器暫停時不會被判斷線：Server 送 WebSocket ping，瀏覽器在網路層自動回 pong；
+"""分頁在背景、計時器被瀏覽器暫停時不會被判斷線：Server 送 WebSocket ping，瀏覽器內建的 WebSocket 自動回 pong（應用層）；
 不會回 pong 的死連線仍在 20 秒後被踢掉；計時器延遲很久才醒來時，Client 也不會誤判自己斷線"""
 import base64, json, os, socket, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
